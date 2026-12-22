@@ -1,0 +1,41 @@
+name: pages
+
+# A minicode-site/ mappa publikálása GitHub Pages-re.
+# Első használat előtt a repó Settings -> Pages menüjében a Source legyen
+# "GitHub Actions", utána ez a workflow minden push-ra (és kézzel is) kiírja az oldalt.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "minicode-site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: minicode-site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
