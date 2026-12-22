@@ -1,8 +1,9 @@
 name: pages
 
 # A minicode-site/ mappa publikálása GitHub Pages-re.
-# Első használat előtt a repó Settings -> Pages menüjében a Source legyen
-# "GitHub Actions", utána ez a workflow minden push-ra (és kézzel is) kiírja az oldalt.
+# A GitHub Pages ebben a repóban a gh-pages ágról épül (Deploy from a branch: gh-pages / root).
+# Ez a workflow minden olyan main-re történő push után (és kézzel is) átmásolja
+# a minicode-site tartalmát a gh-pages ágba, amiből a GitHub automatikusan publikál.
 
 on:
   push:
@@ -13,29 +14,36 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  publish:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: minicode-site
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+
+      - name: Publish minicode-site to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          SRC="$GITHUB_WORKSPACE/minicode-site"
+          WORK="$(mktemp -d)"
+          cp -a "$SRC/." "$WORK/"
+          cd "$WORK"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nincs változás a gh-pages ágon."
+            exit 0
+          fi
+          git commit -q -m "Deploy minicode-site (${GITHUB_SHA::7})"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "Feltolva: gh-pages ($(git rev-parse --short HEAD))"
