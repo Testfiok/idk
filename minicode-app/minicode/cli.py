@@ -94,14 +94,31 @@ def print_providers(ui: UI, cfg: Config, active_name: str = "") -> None:
             ui.say(f"{i:>2}. {p.display()} ({p.name}) – nincs kulcsa; állítsd be: {env}")
 
 
+SETUP_HIGHLIGHT = ["groq", "google-ai-studio", "openrouter", "z-ai", "nvidia-nim", "ovh-ai-endpoints"]
+
+
 def print_setup(ui: UI, cfg: Config, cfg_file: Path, created: bool) -> None:
     if created:
         ui.info(f"Létrehoztam az alap configot: {cfg_file}")
     ui.warn("Még egy szolgáltatónak sincs API-kulcsa, így nem tudok válaszolni.")
+    print(f"  A config {len(cfg.providers)} ingyenes szolgáltatót tartalmaz (a teljes lista: /providers).")
     print("  Szerezz ingyenes kulcsot az alábbiak egyikétől (a részletek a README-ben):\n")
+    shown = 0
     for p in cfg.providers:
-        print(f"   {ui.bold(f'{p.name:<10}')} {p.api_key_env:<18} {ui.dim(p.display() + ' – ' + p.note)}")
-        print(f"   {'':<10} {ui.accent(p.key_url)}")
+        if not (p.keyless or p.name in SETUP_HIGHLIGHT):
+            continue
+        shown += 1
+        env = p.api_key_env or "(nem kell kulcs)"
+        print(f"   {ui.bold(f'{p.name:<20}')} {env:<22} {ui.dim(p.display() + ' – ' + p.note)}")
+        print(f"   {'':<20} {ui.accent(p.key_url or '-')}")
+    rest = len(cfg.providers) - shown
+    if rest > 0:
+        print(f"   … és további {rest} szolgáltató a config.json-ban.")
+    keyless = [p.name for p in cfg.providers if p.keyless]
+    if keyless:
+        print(f"\n  Kulcs nélkül azonnal kipróbálható (regisztráció nélkül):  python -m minicode --provider {keyless[0]}")
+    print("\n  Asztali app (saját gépen, valódi fájlokkal):  python -m minicode --app")
+    print("     – ott a beállításokban kattintásra megadhatod bármelyik szolgáltató kulcsát.")
     print("\n  Windows PowerShell (csak erre az ablakra):")
     print('     $env:GROQ_API_KEY = "a_kulcsod"')
     print("  Windows PowerShell (tartósan, új terminálablak kell hozzá):")
@@ -232,6 +249,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-c", "--continue", dest="continue_", action="store_true", help="Az utolsó beszélgetés folytatása")
     p.add_argument("--init", action="store_true", help="Alap config létrehozása és kilépés")
     p.add_argument("--providers", action="store_true", help="Szolgáltatók és kulcsok állapota, majd kilépés")
+    p.add_argument("--app", action="store_true", help="Asztali app indítása (helyi felület, valódi fájlokkal a munkakönyvtárban)")
+    p.add_argument("--port", type=int, default=0, help="Az asztali app portja (alap: automatikus, szabad port)")
+    p.add_argument("--no-browser", action="store_true", help="Az asztali app ne nyisson app-ablakot magától")
     p.add_argument("--no-color", action="store_true", help="Színek kikapcsolása")
     p.add_argument("--version", action="version", version=f"minicode {__version__}")
     return p
@@ -267,21 +287,33 @@ def main(argv: list[str] | None = None) -> int:
     else:
         mode = cfg.approval
 
+    if args.app:
+        from .desktop import run_app
+
+        return run_app(cfg, root=root, mode=mode, port=args.port, open_window=not args.no_browser, cfg_file=cfg_file)
+
     available = cfg.available()
+    if args.provider:
+        wanted = args.provider.lower()
+        # kulcs nélkül is használható szolgáltatók (keyless) explicit választhatók
+        pool = [p for p in cfg.providers if p.has_key() or p.keyless]
+        match = [p for p in pool if p.name.lower() == wanted or p.display().lower() == wanted]
+        if not match:
+            with_key = [p.name for p in cfg.providers if p.has_key()]
+            keyless = [p.name for p in cfg.providers if p.keyless and not p.has_key()]
+            ui.err(
+                f"A(z) '{args.provider}' szolgáltató nem létezik, vagy nincs kulcsa. "
+                f"Kulccsal beállítottak: {', '.join(with_key) or '(nincs)'}. "
+                f"Kulcs nélkül használható: {', '.join(keyless) or '(nincs)'}."
+            )
+            return 2
+        available = match + [p for p in available if p is not match[0]]
     if not available:
         print_setup(ui, cfg, cfg_file, created)
         return 2
     if created and not args.task:
         ui.info(f"Létrehoztam az alap configot: {cfg_file}")
 
-    if args.provider:
-        wanted = args.provider.lower()
-        match = [p for p in available if p.name.lower() == wanted or p.display().lower() == wanted]
-        if not match:
-            all_names = ", ".join(p.name for p in cfg.providers)
-            ui.err(f"A(z) '{args.provider}' szolgáltatónak nincs kulcsa vagy nem létezik. Beállítottak: {all_names}")
-            return 2
-        available = match + [p for p in available if p is not match[0]]
     if args.model:
         available[0].model = args.model
 

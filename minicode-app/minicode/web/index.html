@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniCode – asztali app</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="token-warning" class="overlay" hidden>
+    <div class="overlay-card">
+      <h2>Ez az ablak nem a MiniCode-ból nyílt meg</h2>
+      <p>Indítsd újra az asztali appot (<code>MiniCode.cmd</code>, vagy <code>python -m minicode --app</code>), és az megnyitja a saját ablakát.</p>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand"><span class="logo">›_</span><strong>MiniCode</strong><span id="version" class="muted small"></span></div>
+    <div id="root-path" class="root-path" title="Munkakönyvtár"></div>
+    <div class="top-actions">
+      <div class="seg" id="mode-seg" role="group" aria-label="Engedélyezési mód">
+        <button type="button" data-mode="ask" title="Minden írás és parancs előtt kérdez">Kérdés</button>
+        <button type="button" data-mode="auto" title="Minden írást és parancsot engedélyez">Auto</button>
+        <button type="button" data-mode="readonly" title="Az agent csak olvashat">Csak olvasás</button>
+      </div>
+      <button id="new-chat" type="button" class="btn ghost small">Új beszélgetés</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel settings" aria-label="Beállítások">
+      <h2>Szolgáltató</h2>
+      <label class="field">
+        <span>Ingyenes API <small class="muted" id="provider-count"></small></span>
+        <select id="provider"></select>
+      </label>
+      <label class="field">
+        <span>Modell <small class="muted" id="model-count"></small></span>
+        <input id="model" list="model-list" autocomplete="off" spellcheck="false">
+        <datalist id="model-list"></datalist>
+      </label>
+      <div id="provider-info" class="provider-info"></div>
+      <div id="key-state" class="key-state"></div>
+      <div class="key-row">
+        <input id="api-key" type="password" placeholder="API-kulcs" autocomplete="off" spellcheck="false">
+        <button id="save-key" type="button" class="btn">Mentés</button>
+      </div>
+      <div class="row">
+        <button id="use-provider" type="button" class="btn ghost small">Kiválasztás</button>
+        <button id="clear-key" type="button" class="btn ghost small">Kulcs törlése</button>
+      </div>
+      <p class="hint">A kulcs a saját gépeden, a <code>~/.minicode/config.json</code> fájlban tárolódik (jogosultság: csak te). A felület soha nem kapja vissza.</p>
+
+      <details class="more">
+        <summary>Eszközök, amiket az agent használhat</summary>
+        <ul id="tools-list" class="tools-list"></ul>
+      </details>
+      <details class="more">
+        <summary>Mely szolgáltatók működnek kulcs nélkül?</summary>
+        <div id="keyless-list" class="muted small"></div>
+      </details>
+      <details class="more">
+        <summary>Miért nincs itt mind a 89 szolgáltató?</summary>
+        <div id="non-usable" class="muted small"></div>
+      </details>
+    </aside>
+
+    <section class="chat" aria-label="Beszélgetés">
+      <div id="chat-log" class="chat-log" aria-live="polite"></div>
+      <form id="chat-form" class="composer">
+        <textarea id="chat-input" rows="2" placeholder="Írd le, mit készítsen vagy módosítson az agent… (Enter: küldés, Shift+Enter: új sor)"></textarea>
+        <button id="send-btn" type="submit" class="btn primary">Küldés</button>
+      </form>
+    </section>
+
+    <aside class="panel files" aria-label="Munkakönyvtár">
+      <div class="files-head">
+        <h2>Munkakönyvtár</h2>
+        <button id="files-refresh" type="button" class="btn ghost small" title="Frissítés">⟳</button>
+      </div>
+      <div id="files-path" class="crumbs"></div>
+      <div id="files-list" class="files-list"></div>
+      <div id="file-view" class="file-view" hidden>
+        <div class="file-view-head">
+          <strong id="file-view-name"></strong>
+          <button id="file-view-close" type="button" class="btn ghost small">Bezárás</button>
+        </div>
+        <pre id="file-view-content"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

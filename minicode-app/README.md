@@ -1,14 +1,24 @@
-# MiniCode – OpenCode-szerű kódoló agent a terminálba, ingyenes AI API-kkal
+# MiniCode – OpenCode-szerű kódoló agent terminálba és asztali appként, ingyenes AI API-kkal
 
-A MiniCode egy saját használatra szánt, parancssori kódoló agent (hasonló az OpenCode-hoz):
-a terminálban adsz neki egy feladatot, ő pedig **fájlokat olvas/ír/szerkeszt, keres és parancsokat futtat**
-a munkakönyvtáradban – a válaszokat pedig az [awesome-free-ai-apis](../repo) repóban összegyűjtött
-**ingyenes, OpenAI-kompatibilis** szolgáltatóktól kéri (Groq, Google AI Studio, OpenRouter, Z.AI, NVIDIA NIM, OVH).
+A MiniCode egy saját használatra szánt kódoló agent (hasonló az OpenCode-hoz): adsz neki egy feladatot,
+ő pedig **fájlokat olvas/ír/szerkeszt, keres és parancsokat futtat** a munkakönyvtáradban – a válaszokat pedig
+az [awesome-free-ai-apis](../repo) repóban összegyűjtött **ingyenes, OpenAI-kompatibilis** szolgáltatóktól kéri.
+
+Két felülete van, ugyanazzal az agenttel:
+
+- **Asztali app** (`MiniCode.cmd`, vagy `python -m minicode --app`): saját ablak a gépeden, valódi fájlokkal.
+- **Terminál (REPL)** (`python -m minicode`): parancssori felület.
+
+A repó **mind a 89 szolgáltatóját** ismeri: ebből **82 használható közvetlenül** (OpenAI-kompatibilis API),
+köztük **4 kulcs és regisztráció nélkül** (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway).
+A maradék 7 (nem OpenAI-kompatibilis vagy hiányzó base URL) a listában tájékoztatásul szerepel.
 
 Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs külső függőség.**
 
 ## Mit tud
 
+- **Asztali app** helyi szerverrel és app-ablakkal (Edge/Chrome `--app` mód), 3 hasított felülettel:
+  szolgáltató + kulcs, beszélgetés, munkakönyvtár fájljai.
 - **Interaktív REPL** (`›` prompt) vagy **egyéni feladat** (`python -m minicode "Írj egy snake játékot"`).
 - **Eszközök:** `list_files`, `read_file`, `write_file`, `edit_file`, `search_files`, `run_command`.
 - **Streamelt válasz**, és a tool-call-ok darabonkénti összefűzése az SSE folyamból.
@@ -20,7 +30,34 @@ Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs
 - **Session mentés:** a beszélgetés a `~/.minicode/sessions/last.json`-ba mentődik, `--continue`-val folytatható.
 - **Kontextus-kezelés:** ha a beszélgetés túl hosszú, a legrégebbi üzenetek kidobódnak (a tool-hívások párban maradnak).
 
-## Gyors indítás
+## Gyors indítás – asztali app (Windows)
+
+1. Dupla klikk a `MiniCode.cmd`-re (ebben a mappában). Ez elindítja a helyi szervert, és megnyit egy külön
+   app-ablakot (Edge vagy Chrome `--app` módban; ha egyik sincs, az alapböngészőt).
+2. A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
+   Másikat így adhatsz meg: `MiniCode.cmd --root D:\projektek\sajat`.
+3. A bal oldalon válassz szolgáltatót és modellt. Ha van ingyenes API-kulcsod, írd be a „API-kulcs” mezőbe,
+   és nyomj a „Mentés” gombra. Ha még nincs: válaszd a **kulcs nélkül használható** szolgáltatók egyikét
+   (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway) – ezek regisztráció nélkül is működnek.
+4. Írd be a feladatot a középső mezőbe (Enter: küldés). Az agent „Kérdés” módban minden írás és parancs előtt
+   engedélyt kér egy kártyán (Engedélyez / Mindig ezt a fajtát / Elutasít).
+
+Parancssorból bármely rendszeren ugyanez:
+
+```powershell
+python -m minicode --app [--root MAPPA] [--port 8787] [--no-browser]
+```
+
+Hogyan működik az asztali app:
+
+- A helyi szerver csak a `127.0.0.1`-en figyel, és minden `/api/*` kéréshez véletlen munkamenet-token kell
+  (a megnyíló ablak URL-jében van), így más weboldalak nem tudják használni.
+- A kulcs a saját gépeden, a `~/.minicode/config.json` fájlban tárolódik (csak te olvashatod); a felület soha nem kapja vissza.
+- A jobb oldali panel a munkakönyvtárat mutatja; kattintásra a fájl tartalma is megnyílik (max. 512 KB).
+- Az agent válasza streamelve jelenik meg, a tool-hívások és az engedélykérések külön kártyán/soron látszanak.
+- Leállítás: zárd be az app ablakát, majd a konzolablakban Ctrl+C (vagy zárd be a konzolablakot is).
+
+## Gyors indítás – terminál
 
 1. Szerezz egy ingyenes API-kulcsot (elég egy szolgáltató; a repó adatai szerint mind kártya nélküli):
 
@@ -35,6 +72,11 @@ Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs
 
    > A modellnevek a forrásrepóból származnak; a szolgáltatóknál időnként változnak. Ha egy modell nem elérhető,
    > a failover a következő szolgáltatóra lép, vagy a `/model` paranccsal más modellt állíthatsz.
+   >
+   > Ez a 6 a „legnépszerűbb” kiemelt szolgáltató. A katalógusban összesen **82 használható** szolgáltató van
+   > (lásd: `python -m minicode --providers`, vagy az asztali app bal oldali listája). A környezeti változó neve
+   > a kiemelteken kívül `<ID>_API_KEY` (pl. `cerebras` → `CEREBRAS_API_KEY`, `z-ai` → `ZAI_API_KEY`), és a
+   > kulcsoldal linkjét is kiírja a program.
 
 2. Állítsd be a kulcsot a PowerShellben (a `"a_kulcsod"` helyére a saját kulcsodat írd – chatbe ne!), majd indítsd újra a terminált:
 
@@ -50,17 +92,23 @@ Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs
    python -m minicode
    ```
 
-Első futáskor létrejön a `~/.minicode/config.json` a presetekkel. Ha egy szolgáltatónak sincs kulcsa,
-a program kiírja, melyik környezeti változóba mit kell tenni. `python -m minicode --init` csak létrehozza a configot,
+Első futáskor létrejön a `~/.minicode/config.json` mind a 82 használható szolgáltatóval. Ha egy szolgáltatónak
+sincs kulcsa, a program kiírja, melyik környezeti változóba mit kell tenni. A régebbi (csak 6 szolgáltatós)
+config automatikusan kiegészül a katalógusból. `python -m minicode --init` csak létrehozza a configot,
 `--providers` pedig kilistázza a szolgáltatókat és a kulcsok állapotát.
+
+Kulcs nélküli kipróbálás a terminálban: `python -m minicode --provider ovh-ai-endpoints` (vagy `kilo-ai-gateway`,
+`blockrun`, `vlm-run-gateway`). A kulcs nélküli szolgáltatók nem indulnak el automatikusan: válaszd ki őket
+a `--provider` kapcsolóval vagy az asztali appban.
 
 ## Használat
 
 ```powershell
 python -m minicode                              # interaktív REPL
+python -m minicode --app                        # asztali app (helyi felület, valódi fájlokkal)
 python -m minicode "Adj hozzá teszteket a tools.py-hoz"   # egyéni feladat, utána kilép
 python -m minicode --readonly "Magyarázd el, mit csinál az agent.py"  # csak olvashat
-python -m minicode --provider google "..."     # ezzel a szolgáltatóval kezdjen
+python -m minicode --provider google-ai-studio "..."   # ezzel a szolgáltatóval kezdjen
 python -m minicode --model gemini-3.1-flash-lite "..."
 python -m minicode -c                            # az utolsó beszélgetés folytatása
 python -m minicode -y "..."                     # engedélykérdezés nélkül (auto mód)
@@ -68,8 +116,11 @@ python -m minicode -y "..."                     # engedélykérdezés nélkül (
 
 | Kapcsoló | Jelentés |
 |---|---|
+| `--app` | Asztali app indítása (helyi szerver + app-ablak) |
+| `--port <N>` | Az asztali app portja (alap: automatikus, szabad port) |
+| `--no-browser` | Az asztali app ne nyisson ablakot magától |
 | `--config <fájl>` | Másik config fájl (alap: `~/.minicode/config.json`, vagy `MINICODE_CONFIG`) |
-| `--provider <név>` | Ezzel a szolgáltatóval kezdjen (`groq`, `google`, `openrouter`, `zai`, `nvidia`, `ovh`) |
+| `--provider <név>` | Ezzel a szolgáltatóval kezdjen (`groq`, `google-ai-studio`, `openrouter`, `z-ai`, `nvidia-nim`, `ovh-ai-endpoints`; a többi név: `--providers`) |
 | `--model <id>` | A kiválasztott szolgáltató modelljének felülírása |
 | `--root <mappa>` | Munkakönyvtár (alap: az aktuális mappa) |
 | `-y`, `--yes` | Minden írást és parancsot engedélyezés nélkül (`auto`) |
@@ -101,24 +152,36 @@ python -m minicode -y "..."                     # engedélykérdezés nélkül (
 ## Felépítés
 
 ```
+MiniCode.cmd    Windows indító (dupla klikk): python -m minicode --app a saját munkakönyvtárral
 minicode/
   __main__.py   python -m minicode belépési pont
   cli.py        argumentumok, REPL, session mentés/betöltés, /parancsok
+  desktop.py    asztali app: helyi HTTP-szerver (127.0.0.1, token), SSE chat, engedélykérés, fájlpanel API
+  web/          az asztali app felülete (index.html, app.css, app.js) – tiszta HTML/CSS/JS, külső függőség nélkül
+  catalog.json  a 89 szolgáltató adatai (az awesome-free-ai-apis data/*.json fájljaiból generálva)
   agent.py      agent ciklus (LLM -> tool call -> tool eredmény -> ismét), system prompt, kontextus-trimmelés
   llm.py        OpenAI-kompatibilis kliens: SSE stream, tool-call összefűzés, failover
   tools.py      eszközök + JSON sémák, útvonal- és engedélyellenőrzés
-  config.py     presetek, config betöltés/mentés
+  config.py     katalógusból épülő presetek, config betöltés/mentés, régi configok bővítése
   ui.py         színek, streamelt kiírás, állapotsor, engedélykérés
 tests/
-  mock_server.py  hamis OpenAI-kompatibilis szerver (scriptelt válaszok, 429/500 szimuláció)
-  test_agent.py   22 teszt
+  mock_server.py   hamis OpenAI-kompatibilis szerver (scriptelt válaszok, 429/500 szimuláció)
+  test_agent.py    22 teszt (agent, LLM kliens, toolok, CLI)
+  test_desktop.py  12 teszt (katalógus, helyi szerver: token, kulcs, fájlok, SSE chat, engedélykérés)
 ```
+
+A `catalog.json` és a weboldal `assets/catalog.js` fájlja ugyanabból a generátorból készül
+(`build/gen_catalog.py` a workspace gyökerében), ami a repó `data/providers.json` és `data/models.json` fájlját olvassa.
+Ha a forrásadatok változnak, a generátort kell újrafuttatni.
 
 ### Hogyan választ szolgáltatót
 
-A config `providers` listája egyben **failover sorrend** is. Csak azok a szolgáltatók indulnak, amelyeknek van kulcsa
-(környezeti változó vagy `api_key` a configban). Egy kérésnél végigmegy a listán: 429, 5xx, 4xx vagy hálózati hiba esetén
-a következőre lép, és ha a stream már elkezdődött, azt már nem dobja el. A sikeres szolgáltató a lista elejére kerül.
+A config `providers` listája egyben **failover sorrend** is. A terminálban csak azok a szolgáltatók indulnak,
+amelyeknek van kulcsa (környezeti változó vagy `api_key` a configban); a kulcs nélkül használható szolgáltatókat
+a `--provider` kapcsolóval lehet kiválasztani. Az asztali appban a kiválasztott szolgáltató az első, mögötte a
+többi kulccsal rendelkező szolgáltató a failover lánc. Egy kérésnél végigmegy a listán: 429, 5xx, 4xx vagy hálózati
+hiba esetén a következőre lép, és ha a stream már elkezdődött, azt már nem dobja el. A sikeres szolgáltató a lista
+elejére kerül.
 
 A config szerkeszthető kézzel is (`~/.minicode/config.json`):
 
@@ -155,12 +218,22 @@ Amit lefednek: agent ciklus tool-call-lal, több tool-call egy körben, hibás t
 max lépésszám, 429/500 failover és streamelt delta-összefűzés, nem-streamelt JSON válasz, munkakönyvtár elhagyásának
 blokkolása, `.git` védelme, write/read/edit roundtrip, keresés/lista, parancsfuttatás siker/hiba, readonly és
 ask mód (tagadás, „mindig”), kontextus-trimmelés, CLI one-shot, hibás kulcs súgó, `--continue`, REPL parancsok.
+Asztali app: katalógus (89 szolgáltató, 82 használható, 4 kulcs nélküli), régi config automatikus bővítése,
+token nélküli kérés elutasítása (401), kulcs mentése/törlése a configba (a válaszban soha nem jelenik meg a kulcs),
+szolgáltató/modell/mód váltás, fájllista és fájlolvasás (`..` és abszolút útvonal elutasítva), SSE chat tool-hívással,
+engedélykérés elfogadása és elutasítása, kulcs nélküli szolgáltató hívása, beszélgetés törlése.
 
 ## Ismert korlátok
 
 - **Valódi szolgáltatón még nincs tesztelve** – a fejlesztőgépen nem volt beállítva egyetlen API-kulcs sem, ezért
   minden teszt a mock szerverrel futott. Az első valódi hívásnál érdemes figyelni a szolgáltató válaszát
   (pl. ha egy modell nem támogatja a tool-call-t, a failover a következőre lép).
+- A 82 használható szolgáltató közül 6-nál (Bytez, AMD Token Lab, Tencent Cloud TokenHub, Upstage, Voyage AI, Mixedbread) a repó
+  adatában nincs listázott chat-modell; ezeknél a modell azonosítóját kézzel kell beírni. Néhány szolgáltatónál
+  (pl. embedding vagy hangmodellek) előfordulhat, hogy a kínált modell nem támogatja a tool-call-t.
+- A katalógus 7 szolgáltatót nem tud közvetlenül hívni (nem OpenAI-kompatibilis vagy hiányzó base URL):
+  Cloudflare Workers AI, Krafton Raon, IBM watsonx.ai, Modal, Cerebrium, Google Vertex AI Express Mode, Replicate.
+  Ezek az asztali app bal oldalán külön felsorolva láthatók.
 - Csak **OpenAI-kompatibilis** `/chat/completions` végpontok és **tool calling** támogatott. Az Anthropic natív
   API-ja (Claude Code-hoz) és az MCP szerverek nem.
 - Nincs kép- és hangbemenet, nincs „plan mode”, nincs egyszerre több session (csak az utolsó), és nincs token-számlálás.

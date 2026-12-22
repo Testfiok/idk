@@ -1,0 +1,600 @@
+"""MiniCode asztali app: helyi HTTP-szerver + app-ablak valódi fájl-toolokkal.
+
+Indítás:  python -m minicode --app  [--root MUNKAKONYVTAR] [--port 8787] [--no-browser]
+
+A szerver csak a 127.0.0.1 címen figyel, a felületet egy app-ablakban (Edge/Chrome --app)
+vagy az alapböngészőben nyitja meg. Minden API-kéréshez véletlen munkamenet-token kell,
+így más weboldalak nem tudják a helyi szervert használni.
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import queue
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from . import __version__
+from .agent import Agent
+from .config import APPROVAL_MODES, Config, Provider, load_catalog, save_config
+from .llm import LLMError
+from .tools import IGNORED_DIRS, TOOLS, ToolBox
+
+WEB_DIR = Path(__file__).with_name("web")
+MAX_JSON_BYTES = 1_000_000
+MAX_FILE_BYTES = 512_000
+APPROVAL_TIMEOUT = 600.0
+
+
+# ---------------------------------------------------------------------------
+# Eseményküldő UI az Agent számára
+# ---------------------------------------------------------------------------
+class EventUI:
+    """Az Agent ui-paramétere: mindent SSE eseményként küld a böngészőnek."""
+
+    def __init__(self, emit):
+        self._emit = emit
+
+    def paint(self, text: str, *codes: str) -> str:
+        return text
+
+    def bold(self, text: str) -> str:
+        return text
+
+    def dim(self, text: str) -> str:
+        return text
+
+    def accent(self, text: str) -> str:
+        return text
+
+    def say(self, text: str = "") -> None:
+        self._emit({"type": "say", "text": text})
+
+    def info(self, text: str) -> None:
+        self._emit({"type": "info", "text": text})
+
+    def ok(self, text: str) -> None:
+        self._emit({"type": "ok", "text": text})
+
+    def warn(self, text: str) -> None:
+        self._emit({"type": "warn", "text": text})
+
+    def err(self, text: str) -> None:
+        self._emit({"type": "error", "text": text})
+
+    def status(self, text: str) -> None:
+        self._emit({"type": "status", "text": text})
+
+    def clear_status(self) -> None:
+        pass
+
+    def stream(self, text: str) -> None:
+        if text:
+            self._emit({"type": "delta", "text": text})
+
+    def end_stream(self) -> None:
+        pass
+
+    def confirm(self, question: str) -> str:
+        return "n"
+
+
+# ---------------------------------------------------------------------------
+# Alkalmazás-állapot
+# ---------------------------------------------------------------------------
+class AppState:
+    def __init__(self, cfg: Config, cfg_file: Path, root: Path, mode: str):
+        self.cfg = cfg
+        self.cfg_file = cfg_file
+        self.root = Path(root).resolve()
+        self.mode = mode if mode in APPROVAL_MODES else "ask"
+        self.token = secrets.token_urlsafe(24)
+        self.chat_lock = threading.Lock()
+        self.emit_fn = None
+        self._approve_lock = threading.Lock()
+        self._pending: dict[str, dict] = {}
+
+        usable = [p for p in cfg.providers if p.base_url]
+        self.selected_provider: Provider | None = next((p for p in usable if p.has_key()), None)
+        if self.selected_provider is None:
+            self.selected_provider = next((p for p in usable if p.keyless), usable[0] if usable else None)
+        if self.selected_provider is None:
+            raise SystemExit("Nincs használható szolgáltató a katalógusban.")
+
+        self.toolbox = ToolBox(self.root, mode=self.mode, approve_fn=self._approve)
+        self.agent = Agent(self.toolbox, self._chain(), EventUI(self._emit))
+
+    # -- események -----------------------------------------------------------
+    def _emit(self, event: dict) -> None:
+        fn = self.emit_fn
+        if fn is not None:
+            try:
+                fn(event)
+            except Exception:
+                pass
+
+    def _approve(self, prompt: str) -> str:
+        req_id = secrets.token_hex(4)
+        entry = {"event": threading.Event(), "choice": "", "prompt": prompt}
+        with self._approve_lock:
+            self._pending[req_id] = entry
+        self._emit({"type": "approval_request", "id": req_id, "prompt": prompt})
+        got = entry["event"].wait(timeout=APPROVAL_TIMEOUT)
+        with self._approve_lock:
+            self._pending.pop(req_id, None)
+        choice = entry["choice"] if got else ""
+        return choice if choice in ("y", "n", "a") else "n"
+
+    def resolve_approval(self, req_id: str, choice: str) -> bool:
+        if choice not in ("y", "n", "a"):
+            return False
+        with self._approve_lock:
+            entry = self._pending.get(req_id)
+            if entry is None:
+                return False
+            entry["choice"] = choice
+            entry["event"].set()
+            return True
+
+    def cancel_pending(self) -> None:
+        with self._approve_lock:
+            for entry in self._pending.values():
+                entry["choice"] = "n"
+                entry["event"].set()
+
+    # -- szolgáltatók ---------------------------------------------------------
+    def _chain(self) -> list[Provider]:
+        sel = self.selected_provider
+        if sel is None:
+            return []
+        chain = [sel]
+        for p in self.cfg.providers:
+            if p is not sel and p.has_key():
+                chain.append(p)
+        return chain
+
+    def key_source(self, p: Provider) -> str:
+        if p.api_key:
+            return "config"
+        if p.api_key_env and os.environ.get(p.api_key_env):
+            return "env"
+        if p.keyless:
+            return "keyless"
+        return ""
+
+    def provider_info(self, p: Provider) -> dict:
+        src = self.key_source(p)
+        return {
+            "id": p.name,
+            "label": p.display(),
+            "base_url": p.base_url,
+            "models": list(p.models),
+            "default_model": p.model,
+            "keyless": p.keyless,
+            "has_key": bool(src),
+            "key_source": src,
+            "key_url": p.key_url,
+            "tier": p.tier,
+            "note": p.note,
+            "env": p.api_key_env,
+        }
+
+    def snapshot(self) -> dict:
+        sel = self.selected_provider
+        non_usable = [
+            {"id": e["id"], "label": e["label"], "tier": e["tier"], "base_url": e.get("base_url") or "", "key_url": e.get("key_url") or "", "notes": e.get("notes") or ""}
+            for e in load_catalog()
+            if not e.get("usable")
+        ]
+        return {
+            "version": __version__,
+            "root": str(self.root),
+            "mode": self.mode,
+            "busy": self.chat_lock.locked(),
+            "selected": {"provider": sel.name if sel else "", "model": sel.model if sel else ""},
+            "providers": [self.provider_info(p) for p in self.cfg.providers if p.base_url],
+            "non_usable": non_usable,
+            "tools": [{"name": t.name, "mutating": t.mutating, "description": t.description} for t in TOOLS],
+        }
+
+    def set_selection(self, provider_id: str, model: Any = None) -> tuple[bool, str]:
+        p = next((x for x in self.cfg.providers if x.name == provider_id and x.base_url), None)
+        if p is None:
+            return False, "ismeretlen szolgáltató"
+        if isinstance(model, str) and model.strip():
+            p.model = model.strip()
+        self.selected_provider = p
+        self.agent.providers = self._chain()
+        return True, ""
+
+    def set_key(self, provider_id: str, key: Any) -> tuple[bool, str]:
+        p = next((x for x in self.cfg.providers if x.name == provider_id and x.base_url), None)
+        if p is None:
+            return False, "ismeretlen szolgáltató"
+        p.api_key = key.strip() if isinstance(key, str) else ""
+        try:
+            save_config(self.cfg, self.cfg_file)
+        except OSError as exc:
+            return False, f"nem tudtam elmenteni a configot: {exc}"
+        return True, ""
+
+    def set_mode(self, mode: Any) -> bool:
+        if mode not in APPROVAL_MODES:
+            return False
+        self.mode = mode
+        self.toolbox.mode = mode
+        return True
+
+    # -- fájlok ---------------------------------------------------------------
+    def _safe_path(self, rel: str) -> Path | None:
+        try:
+            p = Path(rel)
+            target = p.resolve() if p.is_absolute() else (self.root / p).resolve()
+            target.relative_to(self.root)
+        except (ValueError, OSError, RuntimeError):
+            return None
+        return target
+
+    def rel_of(self, path: Path) -> str:
+        try:
+            rel = path.relative_to(self.root)
+        except ValueError:
+            return str(path)
+        return rel.as_posix() or "."
+
+    def list_dir(self, rel: str) -> dict:
+        base = self._safe_path(rel or "")
+        if base is None:
+            return {"error": "Érvénytelen útvonal."}
+        if not base.is_dir():
+            return {"error": "Nincs ilyen mappa."}
+        entries = []
+        try:
+            children = sorted(base.iterdir(), key=lambda c: (not c.is_dir(), c.name.lower()))
+        except OSError as exc:
+            return {"error": f"Nem tudom olvasni a mappát: {exc}"}
+        for child in children:
+            if child.name in IGNORED_DIRS or child.name.startswith("."):
+                continue
+            if len(entries) >= 400:
+                break
+            try:
+                is_dir = child.is_dir()
+                size = 0 if is_dir else child.stat().st_size
+            except OSError:
+                continue
+            entries.append({"name": child.name, "path": self.rel_of(child), "dir": is_dir, "size": size})
+        return {"path": self.rel_of(base), "entries": entries}
+
+    def read_file(self, rel: str) -> dict:
+        target = self._safe_path(rel)
+        if target is None:
+            return {"error": "Érvénytelen útvonal."}
+        if not target.is_file():
+            return {"error": "Nincs ilyen fájl."}
+        try:
+            size = target.stat().st_size
+            with open(target, "rb") as fh:
+                raw = fh.read(MAX_FILE_BYTES)
+        except OSError as exc:
+            return {"error": f"Nem tudom olvasni: {exc}"}
+        if b"\x00" in raw[:2048]:
+            return {"error": "Bináris fájl, nem jeleníthető meg szövegként.", "path": self.rel_of(target)}
+        return {
+            "path": self.rel_of(target),
+            "content": raw.decode("utf-8", "replace"),
+            "size": size,
+            "truncated": size > MAX_FILE_BYTES,
+        }
+
+    # -- egy kör --------------------------------------------------------------
+    def run_turn(self, user_text: str) -> None:
+        sel = self.selected_provider
+        if sel is None or not (sel.has_key() or sel.keyless):
+            name = sel.display() if sel else "?"
+            self._emit({
+                "type": "error",
+                "text": f"A(z) {name} szolgáltatónak nincs API-kulcsa. Nyisd meg a Beállításokat, és add meg a kulcsot – vagy válassz egy kulcs nélkül használható szolgáltatót.",
+            })
+            self._emit({"type": "done"})
+            return
+        self.agent.providers = self._chain()
+        self.toolbox.mode = self.mode
+        try:
+            final = self.agent.run_turn(user_text)
+            self._emit({"type": "done", "final": final, "provider": sel.display(), "model": sel.model})
+        except LLMError as exc:
+            self._emit({"type": "error", "text": f"Nem sikerült választ kapni: {exc}"})
+            self._emit({"type": "done"})
+        except Exception as exc:  # az app maradjon életben
+            self._emit({"type": "error", "text": f"Váratlan hiba: {type(exc).__name__}: {exc}"})
+            self._emit({"type": "done"})
+
+
+# ---------------------------------------------------------------------------
+# HTTP kiszolgáló
+# ---------------------------------------------------------------------------
+class MiniCodeServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, addr, state: AppState):
+        self.state = state
+        super().__init__(addr, Handler)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "MiniCode"
+    protocol_version = "HTTP/1.1"
+
+    @property
+    def state(self) -> AppState:
+        return self.server.state  # type: ignore[attr-defined]
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        pass
+
+    # -- segédek --------------------------------------------------------------
+    def _authorized(self) -> bool:
+        token = self.headers.get("X-MC-Token", "")
+        return bool(token) and secrets.compare_digest(token, self.state.token)
+
+    def _send_json(self, obj: Any, status: int = 200) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self) -> dict | None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        if length <= 0 or length > MAX_JSON_BYTES:
+            return None
+        raw = self.rfile.read(length)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _unauthorized(self) -> None:
+        self._send_json({"error": "Érvénytelen vagy hiányzó munkamenet-token. Nyisd meg újra a MiniCode ablakát."}, 401)
+
+    def _serve_static(self, name: str) -> None:
+        path = (WEB_DIR / name).resolve()
+        if path.parent != WEB_DIR.resolve() or not path.is_file():
+            self._send_json({"error": "not found"}, 404)
+            return
+        data = path.read_bytes()
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if path.suffix in (".html", ".css", ".js"):
+            ctype += "; charset=utf-8"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
+
+    # -- GET ------------------------------------------------------------------
+    def do_GET(self) -> None:  # noqa: N802
+        url = urllib.parse.urlsplit(self.path)
+        path = url.path
+        if path in ("/", "/index.html"):
+            self._serve_static("index.html")
+            return
+        if path in ("/app.css", "/app.js"):
+            self._serve_static(path.lstrip("/"))
+            return
+        if path.startswith("/api/"):
+            if not self._authorized():
+                self._unauthorized()
+                return
+            query = urllib.parse.parse_qs(url.query)
+            try:
+                if path == "/api/state":
+                    self._send_json(self.state.snapshot())
+                elif path == "/api/files":
+                    self._send_json(self.state.list_dir((query.get("path") or [""])[0]))
+                elif path == "/api/file":
+                    self._send_json(self.state.read_file((query.get("path") or [""])[0]))
+                else:
+                    self._send_json({"error": "not found"}, 404)
+            except Exception as exc:  # ne szálljon el a szerver
+                self._send_json({"error": f"{type(exc).__name__}: {exc}"}, 500)
+            return
+        self._send_json({"error": "not found"}, 404)
+
+    # -- POST -----------------------------------------------------------------
+    def do_POST(self) -> None:  # noqa: N802
+        url = urllib.parse.urlsplit(self.path)
+        path = url.path
+        if not path.startswith("/api/"):
+            self._send_json({"error": "not found"}, 404)
+            return
+        if not self._authorized():
+            self._unauthorized()
+            return
+        st = self.state
+        if path == "/api/chat":
+            self._handle_chat()
+            return
+        data = self._read_json()
+        if data is None:
+            self._send_json({"error": "hibás kérés (JSON kellett)"}, 400)
+            return
+        try:
+            if path == "/api/select":
+                ok, err = st.set_selection(str(data.get("provider") or ""), data.get("model"))
+                if "mode" in data:
+                    st.set_mode(data.get("mode"))
+                self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
+            elif path == "/api/key":
+                ok, err = st.set_key(str(data.get("provider") or ""), data.get("key") or "")
+                self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
+            elif path == "/api/approve":
+                done = st.resolve_approval(str(data.get("id") or ""), str(data.get("choice") or ""))
+                self._send_json({"ok": done})
+            elif path == "/api/reset":
+                if st.chat_lock.locked():
+                    self._send_json({"ok": False, "error": "Az agent éppen dolgozik."}, 409)
+                else:
+                    st.agent.reset()
+                    st.cancel_pending()
+                    self._send_json({"ok": True})
+            elif path == "/api/ping":
+                self._send_json({"ok": True})
+            else:
+                self._send_json({"error": "not found"}, 404)
+        except Exception as exc:
+            self._send_json({"error": f"{type(exc).__name__}: {exc}"}, 500)
+
+    # -- SSE chat -------------------------------------------------------------
+    def _handle_chat(self) -> None:
+        data = self._read_json()
+        message = (data or {}).get("message")
+        if not isinstance(message, str) or not message.strip():
+            self._send_json({"error": "Üres üzenet."}, 400)
+            return
+        st = self.state
+        if not st.chat_lock.acquire(blocking=False):
+            self._send_json({"error": "Az agent éppen dolgozik. Várd meg az előző választ."}, 409)
+            return
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+
+            events: queue.Queue = queue.Queue()
+            st.emit_fn = events.put
+            worker = threading.Thread(target=st.run_turn, args=(message.strip(),), daemon=True)
+            worker.start()
+            try:
+                while True:
+                    try:
+                        event = events.get(timeout=0.2)
+                    except queue.Empty:
+                        if not worker.is_alive() and events.empty():
+                            break
+                        continue
+                    chunk = "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+                    self.wfile.write(chunk.encode("utf-8"))
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            finally:
+                st.emit_fn = None
+                st.cancel_pending()
+                worker.join(timeout=10)
+        finally:
+            st.chat_lock.release()
+
+
+# ---------------------------------------------------------------------------
+# Indítás
+# ---------------------------------------------------------------------------
+def find_app_browser() -> str | None:
+    """Chrome vagy Edge keresése app-ablakhoz (--app mód)."""
+    candidates: list[Path] = []
+    if sys.platform == "win32":
+        for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"), os.environ.get("LOCALAPPDATA")):
+            if not base:
+                continue
+            candidates.append(Path(base) / "Google" / "Chrome" / "Application" / "chrome.exe")
+            candidates.append(Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe")
+    elif sys.platform == "darwin":
+        candidates += [
+            Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+            Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+        ]
+    else:
+        for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable"):
+            found = shutil.which(name)
+            if found:
+                candidates.append(Path(found))
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return str(candidate)
+        except OSError:
+            continue
+    return None
+
+
+def open_app_window(url: str) -> str:
+    """Megnyitja az app-ablakot; visszaadja, milyen módon sikerült."""
+    browser = find_app_browser()
+    if browser:
+        try:
+            subprocess.Popen(
+                [browser, f"--app={url}", "--window-size=1320,880"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return f"app-ablak ({Path(browser).name})"
+        except OSError:
+            pass
+    try:
+        webbrowser.open(url)
+        return "böngésző"
+    except Exception:
+        return "semmi (nyisd meg kézzel a fenti címet)"
+
+
+def run_app(cfg: Config, root: Path, mode: str = "ask", port: int = 0, open_window: bool = True, cfg_file: Path | None = None) -> int:
+    from .config import config_path
+
+    root = Path(root).resolve()
+    if not root.is_dir():
+        print(f"A munkakönyvtár nem létezik: {root}", file=sys.stderr)
+        return 2
+    if not WEB_DIR.is_dir():
+        print(f"Hiányzik a felület mappája: {WEB_DIR}", file=sys.stderr)
+        return 2
+    state = AppState(cfg, Path(cfg_file) if cfg_file else config_path(), root, mode)
+    try:
+        server = MiniCodeServer(("127.0.0.1", int(port or 0)), state)
+    except OSError as exc:
+        print(f"Nem tudom elindítani a helyi szervert a {port} porton: {exc}", file=sys.stderr)
+        return 2
+    actual_port = server.server_address[1]
+    base = f"http://127.0.0.1:{actual_port}"
+    url = f"{base}/?t={state.token}"
+
+    print(f"MiniCode {__version__} asztali app", flush=True)
+    print(f"  Munkakönyvtár: {root}", flush=True)
+    print(f"  Szolgáltató:   {state.selected_provider.display()} ({state.selected_provider.model})", flush=True)
+    print(f"  Felület:       {base}/  (a tokent a megnyíló ablak tartalmazza)", flush=True)
+    print("  Leállítás: Ctrl+C vagy az ablak bezárása", flush=True)
+    if open_window:
+        how = open_app_window(url)
+        print(f"  Ablak: {how}", flush=True)
+    try:
+        server.serve_forever(poll_interval=0.25)
+    except KeyboardInterrupt:
+        print("\nViszlát!")
+    finally:
+        state.cancel_pending()
+        server.server_close()
+    return 0

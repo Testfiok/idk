@@ -631,6 +631,94 @@ main { display: block; }
 .provider-list .p-env { font-family: var(--mono); font-size: 0.78rem; color: var(--accent-strong); }
 .provider-list .p-note { color: var(--muted); font-size: 0.8rem; width: 100%; }
 
+/* ---------- Szolgáltatók – könyvtár ---------- */
+.dir-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.dir-search { flex: 1 1 300px; min-width: 200px; position: relative; }
+.dir-search input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 12px 10px 36px;
+  font: inherit;
+  font-size: 0.92rem;
+}
+.dir-search input::placeholder { color: #857b73; }
+.dir-search input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.dir-search::before {
+  content: "⌕";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-52%);
+  color: var(--muted);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+.dir-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.dir-filter button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 11px;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dir-filter button:hover { color: var(--text); border-color: var(--accent); }
+.dir-filter button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+.dir-count { color: var(--muted); font-size: 0.82rem; margin-bottom: 12px; }
+.dir-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dir-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dir-item[data-usable="0"] { background: var(--bg-soft); }
+.dir-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
+.dir-name { font-size: 0.98rem; margin: 0; }
+.dir-badge {
+  font-size: 0.66rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dir-badge.permanent { color: var(--green); border-color: rgba(127, 209, 139, 0.45); background: rgba(127, 209, 139, 0.08); }
+.dir-badge.renewable { color: var(--blue); border-color: rgba(124, 183, 240, 0.45); background: rgba(124, 183, 240, 0.08); }
+.dir-badge.trial { color: var(--yellow); border-color: rgba(240, 198, 116, 0.45); background: rgba(240, 198, 116, 0.08); }
+.dir-badge.keyless { color: var(--accent-strong); border-color: rgba(224, 122, 79, 0.5); background: var(--accent-soft); }
+.dir-badge.off { color: var(--red); border-color: rgba(240, 122, 122, 0.45); background: rgba(240, 122, 122, 0.07); }
+.dir-badge.new { color: var(--text); }
+.dir-base { font-family: var(--mono); font-size: 0.75rem; color: var(--accent-strong); overflow-wrap: anywhere; }
+.dir-meta, .dir-models { color: var(--muted); font-size: 0.83rem; overflow-wrap: anywhere; line-height: 1.5; }
+.dir-meta strong { color: #d9d0c8; font-weight: 600; }
+.dir-models code, .dir-meta code { font-family: var(--mono); font-size: 0.9em; color: #e3d9d0; }
+.dir-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; padding-top: 4px; }
+.dir-foot a { color: var(--accent-strong); font-size: 0.82rem; }
+.dir-foot .dir-try { margin-left: auto; }
+.dir-empty {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  padding: 20px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
 /* ---------- Dokumentáció ---------- */
 .docs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .doc-card { padding: 0; overflow: hidden; }
@@ -716,6 +804,8 @@ td:first-child { white-space: nowrap; }
   .site-nav a { padding: 10px 12px; }
   .site-nav a.nav-cta { margin-left: 0; margin-top: 6px; text-align: center; }
   .header-inner { position: relative; }
+  .dir-list { grid-template-columns: minmax(0, 1fr); }
+  .dir-foot .dir-try { margin-left: 0; }
 }
 
 @media (max-width: 620px) {

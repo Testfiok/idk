@@ -109,9 +109,11 @@ def _request_once(
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream",
-        "Authorization": f"Bearer {provider.key()}",
         "User-Agent": "minicode/0.1",
     }
+    key = provider.key()
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     headers.update(provider.extra_headers or {})
 
     req = urllib.request.Request(

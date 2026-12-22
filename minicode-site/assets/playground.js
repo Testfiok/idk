@@ -11,40 +11,44 @@
   const MAX_STEPS = 8;
   const CONTEXT_CHAR_BUDGET = 90_000;
 
-  const PROVIDERS = [
-    {
-      id: "groq", label: "Groq", base: "https://api.groq.com/openai/v1",
-      model: "openai/gpt-oss-120b", models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
-      keyUrl: "https://console.groq.com/keys", env: "GROQ_API_KEY",
-    },
-    {
-      id: "google", label: "Google AI Studio", base: "https://generativelanguage.googleapis.com/v1beta/openai",
-      model: "gemini-3.8-flash", models: ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite"],
-      keyUrl: "https://aistudio.google.com/", env: "GEMINI_API_KEY",
-    },
-    {
-      id: "openrouter", label: "OpenRouter", base: "https://openrouter.ai/api/v1",
-      model: "cohere/north-mini-code:free",
-      models: ["cohere/north-mini-code:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free"],
-      keyUrl: "https://openrouter.ai/settings/keys", env: "OPENROUTER_API_KEY",
-    },
-    {
-      id: "zai", label: "Z.AI (GLM)", base: "https://api.z.ai/api/paas/v4",
-      model: "glm-4.7-flash", models: ["glm-4.7-flash", "glm-4.5-flash", "glm-4.6v-flash"],
-      keyUrl: "https://z.ai/", env: "ZAI_API_KEY",
-    },
-    {
-      id: "nvidia", label: "NVIDIA NIM", base: "https://integrate.api.nvidia.com/v1",
-      model: "z-ai/glm-5.3-flash", models: ["z-ai/glm-5.3-flash", "google/gemma-4-31b-it", "minimaxai/minimax-m3.1-flash"],
-      keyUrl: "https://build.nvidia.com/explore/discover", env: "NVIDIA_API_KEY",
-    },
-    {
-      id: "ovh", label: "OVH AI Endpoints", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
-      model: "gpt-oss-120b", models: ["gpt-oss-120b", "Qwen3.8-27B", "DeepSeek-V4.1-Flash-1017"],
-      keyUrl: "https://endpoints.ai.cloud.ovh.net/", env: "OVH_AI_API_KEY",
-    },
-    { id: "custom", label: "Egyéni (OpenAI-kompatibilis)", base: "", model: "", models: [], keyUrl: "", env: "MINICODE_API_KEY" },
+  /* A szolgáltatók a közös katalógusból jönnek (assets/catalog.js → window.MINICODE_CATALOG),
+     amelyet a build/gen_catalog.py generál a forrásrepó data/*.json fájljaiból.
+     Mind a 82 használható (OpenAI-kompatibilis) szolgáltató választható, plusz az „Egyéni”. */
+  const TIERS = [
+    ["permanent", "Állandóan ingyenes"],
+    ["renewable", "Megújuló kreditek"],
+    ["trial", "Egyszeri próba (trial)"],
   ];
+
+  function buildProviders() {
+    const catalog = (window.MINICODE_CATALOG && Array.isArray(window.MINICODE_CATALOG.providers)) ? window.MINICODE_CATALOG.providers : [];
+    const list = catalog
+      .filter((e) => e && e.usable && e.base_url)
+      .map((e) => ({
+        id: e.id,
+        label: e.label || e.id,
+        base: e.base_url,
+        model: e.default_model || (Array.isArray(e.models) && e.models[0]) || "",
+        models: Array.isArray(e.models) ? e.models.slice() : [],
+        keyUrl: e.key_url || "",
+        env: e.env || "",
+        keyless: Boolean(e.keyless),
+        tier: e.tier || "trial",
+      }));
+    if (!list.length) {
+      // ha a katalógus valamiért nem töltődött be, a demó akkor is működjön a legnépszerűbbel
+      list.push({
+        id: "groq", label: "Groq", base: "https://api.groq.com/openai/v1",
+        model: "openai/gpt-oss-120b", models: ["openai/gpt-oss-120b"],
+        keyUrl: "https://console.groq.com/keys", env: "GROQ_API_KEY", keyless: false, tier: "permanent",
+      });
+    }
+    list.push({ id: "custom", label: "Egyéni (OpenAI-kompatibilis)", base: "", model: "", models: [], keyUrl: "", env: "MINICODE_API_KEY", keyless: false, tier: "custom" });
+    return list;
+  }
+  const PROVIDERS = buildProviders();
+  // régi (hardcode-olt) szolgáltató-azonosítók átképezése az új katalógus-azonosítókra
+  const LEGACY_IDS = { google: "google-ai-studio", zai: "z-ai", nvidia: "nvidia-nim", ovh: "ovh-ai-endpoints" };
 
   const DEFAULT_FILES = {
     "README.md":
@@ -389,11 +393,30 @@
   /* ---------- beállítások ---------- */
   function providerById(id) { return PROVIDERS.find((p) => p.id === id) || PROVIDERS[0]; }
 
+  function buildProviderOptions() {
+    const groups = new Map(TIERS.map(([key]) => [key, []]));
+    for (const p of PROVIDERS) if (groups.has(p.tier)) groups.get(p.tier).push(p);
+    let html = "";
+    for (const [tier, label] of TIERS) {
+      const items = groups.get(tier);
+      if (!items.length) continue;
+      html += `<optgroup label="${esc(label)} (${items.length})">` +
+        items.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}${p.keyless ? " · kulcs nélkül" : ""}</option>`).join("") +
+        "</optgroup>";
+    }
+    const custom = PROVIDERS.find((p) => p.id === "custom");
+    if (custom) html += `<optgroup label="Saját szolgáltató"><option value="custom">${esc(custom.label)}</option></optgroup>`;
+    return html;
+  }
+
   function loadSettings() {
     const s = readStore(localStorage, SETTINGS_KEY) || {};
-    const provider = providerById(s.provider);
+    const savedId = LEGACY_IDS[s.provider] || s.provider;
+    const provider = providerById(savedId);
     el.provider.value = provider.id;
-    el.model.value = s.model || provider.model;
+    // ha a mentett modell a régi (átnevezett) szolgáltatóhoz tartozott, inkább az új alapértelmezett modellt használjuk
+    const keepModel = s.provider === provider.id;
+    el.model.value = (keepModel && s.model) || provider.model;
     el.baseUrl.value = s.base || "";
     el.remember.checked = Boolean(s.remember);
     const key = s.remember ? (localStorage.getItem(KEY_LOCAL) || "") : (sessionStorage.getItem(KEY_SESSION) || "");
@@ -404,18 +427,20 @@
 
   function syncProviderUI(resetModel) {
     const p = providerById(el.provider.value);
-    el.baseRow.hidden = p.id !== "custom";
+    const custom = p.id === "custom";
+    el.baseRow.hidden = !custom;
     el.modelList.innerHTML = p.models.map((m) => `<option value="${esc(m)}"></option>`).join("");
     if (resetModel) el.model.value = p.model;
-    if (p.id !== "custom") el.model.placeholder = p.model || "model-id";
-    else el.model.placeholder = "pl. llama-3.3-70b";
+    el.model.placeholder = custom ? "pl. llama-3.3-70b" : (p.model || "model-id (a listában nincs megadva)");
     el.baseUrl.placeholder = "https://pelda.hu/v1";
-    if (p.keyUrl) {
-      el.keyHelp.hidden = false;
-      el.keyHelp.innerHTML = `Ingyenes kulcs: <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">${esc(p.keyUrl.replace(/^https?:\/\//, ""))}</a> · a terminálban a környezeti változó neve: <code>${esc(p.env)}</code>`;
-    } else {
-      el.keyHelp.hidden = false;
+    el.keyHelp.hidden = false;
+    const keyLink = p.keyUrl ? `<a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">${esc(p.keyUrl.replace(/^https?:\/\//, ""))}</a>` : "";
+    if (custom) {
       el.keyHelp.textContent = "Add meg a saját OpenAI-kompatibilis szolgáltatód base URL-jét és kulcsát.";
+    } else if (p.keyless) {
+      el.keyHelp.innerHTML = `Ez a szolgáltató <strong>kulcs nélkül is használható</strong> (regisztráció nélkül) – hagyd üresen a kulcsmezőt, és már küldhetsz is feladatot. ${keyLink}${keyLink ? " · " : ""}a terminálban a környezeti változó neve: <code>${esc(p.env)}</code>`;
+    } else {
+      el.keyHelp.innerHTML = `Ingyenes kulcs: ${keyLink} · a terminálban a környezeti változó neve: <code>${esc(p.env)}</code>`;
     }
   }
 
@@ -425,7 +450,10 @@
     const p = providerById(el.provider.value);
     const key = currentKey();
     let cls = "key-state", msg;
-    if (!key) {
+    if (!key && p.keyless) {
+      cls += " ok";
+      msg = "Ez a szolgáltató kulcs nélkül is használható – így is küldhetsz feladatot. Ha van ingyenes kulcsod, beírhatod (gyorsabb lehet).";
+    } else if (!key) {
       cls += " warn";
       msg = "Nincs API-kulcs megadva. Szerezz egyet ingyen" + (p.keyUrl
         ? `: <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">${esc(p.keyUrl.replace(/^https?:\/\//, ""))}</a>`
@@ -718,7 +746,7 @@
     updateKeyState();
     if (!conn.base) { addError("<strong>Hiányzik a Base URL.</strong> Az „Egyéni” szolgáltatónál add meg az OpenAI-kompatibilis végpontot."); el.baseUrl.focus(); return; }
     if (!conn.model) { addError("<strong>Hiányzik a modell neve.</strong> Írd be a Beállításokban."); el.model.focus(); return; }
-    if (conn.provider.id !== "ovh" && !conn.key) {
+    if (!conn.provider.keyless && !conn.key) {
       const p = conn.provider;
       addError(`<strong>Előbb adj meg egy API-kulcsot.</strong> Válassz szolgáltatót és szerezz egy ingyenes kulcsot` + (p.keyUrl ? `: <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">${esc(p.keyUrl.replace(/^https?:\/\//, ""))}</a>` : "") + `, majd írd be a Beállításokban.`);
       el.apiKey.focus();
@@ -890,7 +918,7 @@
     });
     if (!el.chatLog) return; // nem a playground oldalon vagyunk
 
-    el.provider.innerHTML = PROVIDERS.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("");
+    el.provider.innerHTML = buildProviderOptions();
     state.files = loadFiles();
     state.selectedFile = null;
 
@@ -937,5 +965,5 @@
   else init();
 
   // teszteléshez / hibakereséshez (nem kötelező)
-  window.MiniCodeDemo = { renderMarkdown, vfsList, normPath };
+  window.MiniCodeDemo = { renderMarkdown, vfsList, normPath, providers: PROVIDERS };
 })();

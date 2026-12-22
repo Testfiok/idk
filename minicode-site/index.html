@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MiniCode – ingyenes AI kódoló agent a terminálba</title>
-  <meta name="description" content="MiniCode: saját, OpenCode-szerű kódoló agent a terminálba, ingyenes AI API-kra építve. Böngészős demó, telepítés és dokumentáció.">
+  <title>MiniCode – ingyenes AI kódoló agent terminálba és asztali appként</title>
+  <meta name="description" content="MiniCode: saját, OpenCode-szerű kódoló agent terminálba és asztali appként, 82 ingyenes AI szolgáltatóra építve. Böngészős demó, szolgáltatólista, telepítés és dokumentáció.">
   <meta name="theme-color" content="#100e0d">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e07a4f'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='bold' text-anchor='middle' fill='%231a0e08'%3E%26gt;_%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/style.css">
@@ -22,6 +22,7 @@
       <nav class="site-nav" id="site-nav" aria-label="Fő navigáció">
         <a href="#funkciok">Funkciók</a>
         <a href="#kiprobalas">Kipróbálás</a>
+        <a href="#szolgaltatok">Szolgáltatók</a>
         <a href="#telepites">Telepítés</a>
         <a href="#dokumentacio">Dokumentáció</a>
         <a href="#gyik">GYIK</a>
@@ -37,21 +38,24 @@
         <div class="hero-badges">
           <span class="pill"><strong>0</strong> külső függőség</span>
           <span class="pill"><strong>Python</strong> 3.10+</span>
-          <span class="pill"><strong>6</strong> ingyenes szolgáltató</span>
+          <span class="pill"><strong>82</strong> ingyenes szolgáltató</span>
+          <span class="pill"><strong>4</strong> kulcs nélkül</span>
           <span class="pill"><strong>MIT</strong> licenc</span>
         </div>
-        <h1>Kódoló agent a terminálba, <em>ingyenes AI API-kkal</em>.</h1>
+        <h1>Kódoló agent a gépedre, <em>ingyenes AI API-kkal</em>.</h1>
         <p class="hero-lead">
           A MiniCode olyan, mint egy saját OpenCode: adsz neki egy feladatot, ő pedig fájlokat olvas és ír,
           kódot szerkeszt, keres és parancsokat futtat a munkakönyvtáradban. A válaszokat ingyenes
           OpenAI-kompatibilis szolgáltatóktól kéri, és ha az egyik eléri a limitet, automatikusan a következőre vált.
+          Terminálban és <strong>asztali appként</strong> is fut; a böngészős demó virtuális munkakönyvtárral mutatja meg ugyanazt.
         </p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#kiprobalas">Kipróbálom böngészőben</a>
-          <a class="btn btn-ghost" href="#telepites">Telepítés a gépre</a>
+          <a class="btn btn-ghost" href="#telepites">Asztali app telepítése</a>
+          <a class="btn btn-ghost" href="#szolgaltatok">Mind a 89 szolgáltató</a>
           <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">Forráskód ↗</a>
         </div>
-        <p class="hero-note">A böngészős demóhoz csak egy ingyenes API-kulcs kell (pl. Groq vagy OpenRouter) – a kulcs a böngésződben marad.</p>
+        <p class="hero-note">A böngészős demóhoz elég egy ingyenes API-kulcs (pl. Groq vagy OpenRouter), de <strong>kulcs nélkül is kipróbálható</strong> (pl. OVH AI Endpoints) – a kulcs a böngésződben marad.</p>
       </div>
 
       <div class="terminal" role="img" aria-label="Példa egy MiniCode terminálbeszélgetésre: a felhasználó megkéri az agentet, hogy írjon egy hello.py-t és futtassa le; az agent létrehozza a fájlt, lefuttatja, és összefoglalja az eredményt.">
@@ -115,6 +119,16 @@
           <div class="ico" aria-hidden="true">🐍</div>
           <h3>Csak a Python szabványkönyvtára</h3>
           <p>Nincs <code>pip install</code>, nincs <code>node_modules</code>. Egy <code>python -m minicode</code> paranccsal indul, Windows, Linux és macOS alatt.</p>
+        </article>
+        <article class="card feature">
+          <div class="ico" aria-hidden="true">🖥</div>
+          <h3>Asztali app saját ablakban</h3>
+          <p><code>MiniCode.cmd</code> (Windows) vagy <code>python -m minicode --app</code>: helyi szerver, saját app-ablak, valódi fájlok a gépeden, engedélykártyák minden íráshoz és parancshoz.</p>
+        </article>
+        <article class="card feature">
+          <div class="ico" aria-hidden="true">🔌</div>
+          <h3>82 ingyenes szolgáltató</h3>
+          <p>A katalógus a forrásrepó mind a 89 szolgáltatóját ismeri: 82 közvetlenül használható, 4 kulcs és regisztráció nélkül. Bármelyik választható, a többi kulccsal rendelkező pedig tartalék.</p>
         </article>
       </div>
     </section>
@@ -222,10 +236,32 @@
       <p class="play-disclaimer">
         <strong>Hogyan működik?</strong> A böngésző közvetlenül a választott szolgáltatót hívja a saját kulcsoddal,
         amelyet csak a szolgáltatónak küld el (a „Megjegyzem” bekapcsolásakor a böngésződ tárhelyén tárol).
-        A demó fájleszközei virtuálisak: <strong>valódi fájlt nem ír és parancsot nem futtat</strong> – azokhoz telepítsd a
-        terminálos változatot. Ha a szolgáltató tiltja a böngészőből indított hívásokat (CORS), a hibaüzenet jelzi;
+        A demó fájleszközei virtuálisak: <strong>valódi fájlt nem ír és parancsot nem futtat</strong> – azokhoz telepítsd az
+        asztali appot vagy a terminálos változatot. Ha a szolgáltató tiltja a böngészőből indított hívásokat (CORS), a hibaüzenet jelzi;
         ilyenkor próbáld az OpenRoutert, a Groqot vagy a Google AI Studio-t.
       </p>
+    </section>
+
+    <!-- ============ SZOLGÁLTATÓK ============ -->
+    <section class="section" id="szolgaltatok" aria-labelledby="szolgaltatok-cim">
+      <div class="section-head">
+        <span class="eyebrow">Katalógus</span>
+        <h2 id="szolgaltatok-cim">Mind a 89 ingyenes AI szolgáltató</h2>
+        <p id="cat-summary">A MiniCode katalógusa a forrásrepó adataiból készül. A lista a böngésződben töltődik be – ehhez JavaScript kell.</p>
+      </div>
+
+      <div class="dir-controls">
+        <div class="dir-search">
+          <label class="skip-link" for="provider-search">Keresés a szolgáltatók között</label>
+          <input id="provider-search" type="search" placeholder="Keresés név, modell vagy base URL szerint… (pl. groq, gemini, :free)" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="dir-filter" id="provider-filter" role="group" aria-label="Szűrés típus szerint"></div>
+      </div>
+      <p class="dir-count" id="dir-count" role="status" aria-live="polite"></p>
+      <ul class="dir-list" id="provider-directory" aria-label="Ingyenes AI szolgáltatók listája"></ul>
+      <noscript>
+        <p class="dir-count">A szolgáltatólista megjelenítéséhez JavaScript kell. A teljes lista a forrásrepóban is olvasható.</p>
+      </noscript>
     </section>
 
     <!-- ============ TELEPÍTÉS ============ -->
@@ -233,14 +269,17 @@
       <div class="section-head">
         <span class="eyebrow">Telepítés</span>
         <h2 id="telepites-cim">Három lépés, és fut a gépeden</h2>
-        <p>Csak Python 3.10 vagy újabb kell. A kód a repó <code>minicode-app/</code> mappájában van.</p>
+        <p>Csak Python 3.10 vagy újabb kell. A kód a repó <code>minicode-app/</code> mappájában van.
+          <strong>Windows-on a leggyorsabb út:</strong> dupla klikk a <code>minicode-app\MiniCode.cmd</code>-re – az asztali appot indítja.</p>
       </div>
 
       <div class="install-grid">
         <ol class="steps">
           <li class="step">
             <h3>Szerezz egy ingyenes API-kulcsot</h3>
-            <p>Elég egy szolgáltató. A repó adatai szerint mind kártya nélküli, e-mailes regisztrációval jár.</p>
+            <p>Elég egy szolgáltató. A repó adatai szerint mind kártya nélküli, e-mailes regisztrációval jár.
+              (A 82 használható szolgáltató közül itt a 6 kiemelt látható; a többi a <a href="#szolgaltatok">szolgáltatólistában</a> és az asztali appban.)
+              Ha még nincs kulcsod, a fenti demóban vagy az asztali appban a <strong>kulcs nélkül használható</strong> szolgáltatókkal is kipróbálhatod.</p>
             <ul class="provider-list">
               <li>
                 <span class="p-name">Groq</span><span class="p-env">GROQ_API_KEY</span>
@@ -293,7 +332,10 @@
 python -m minicode</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
             </div>
-            <p>Első futáskor létrejön a config (<code>~/.minicode/config.json</code>) a presetekkel. Ha nincs kulcs, a program kiírja, mit hova kell tenni.</p>
+            <p><strong>Asztali app (Windows):</strong> dupla klikk a <code>minicode-app\MiniCode.cmd</code>-re, vagy <code>python -m minicode --app</code>.
+              Megnyílik egy saját app-ablak: bal oldalon szolgáltató és kulcs, középen a beszélgetés, jobb oldalon a munkakönyvtárad fájljai.
+              A munkakönyvtár alapból <code>%USERPROFILE%\MiniCode-workspace</code> (másikat a <code>--root</code> kapcsolóval adhatsz meg).</p>
+            <p>Első futáskor létrejön a config (<code>~/.minicode/config.json</code>) mind a 82 használható szolgáltatóval. Ha nincs kulcs, a program kiírja, mit hova kell tenni.</p>
             <div class="hero-actions" style="margin:2px 0 0">
               <a class="btn btn-primary" href="https://github.com/Testfiok/idk/archive/refs/heads/main.zip" target="_blank" rel="noopener">Repó letöltése ZIP-ben</a>
               <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">minicode-app a GitHubon ↗</a>
@@ -304,6 +346,16 @@ python -m minicode</code></pre>
         <div class="card">
           <div class="side-title" style="margin-bottom:8px">Tippek az induláshoz</div>
           <div class="doc-body" style="padding:0;border:0">
+            <p><strong>Asztali app</strong> – saját ablak, valódi fájlokkal a gépeden:</p>
+            <div class="code-block">
+              <pre><code>python -m minicode --app</code></pre>
+              <button class="copy-btn" type="button" data-copy>Másolás</button>
+            </div>
+            <p><strong>Kulcs nélküli kipróbálás</strong> – regisztráció nélkül is működő szolgáltatóval:</p>
+            <div class="code-block">
+              <pre><code>python -m minicode --provider ovh-ai-endpoints</code></pre>
+              <button class="copy-btn" type="button" data-copy>Másolás</button>
+            </div>
             <p><strong>Egyéni feladat</strong> – ha nem akarsz beszélgetni, csak futtasd egyszer:</p>
             <div class="code-block">
               <pre><code>python -m minicode "Adj hozzá teszteket a tools.py-hoz"</code></pre>
@@ -314,12 +366,12 @@ python -m minicode</code></pre>
               <pre><code>python -m minicode --readonly "Magyarázd el az agent.py-t"</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
             </div>
-            <p><strong>Másik szolgáltató</strong> – ha a Groq épp limiten van:</p>
+            <p><strong>Másik szolgáltató</strong> – ha a Groq épp limiten van (a többi név: <code>python -m minicode --providers</code>):</p>
             <div class="code-block">
-              <pre><code>python -m minicode --provider google "…"</code></pre>
+              <pre><code>python -m minicode --provider google-ai-studio "…"</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
             </div>
-            <p><strong>Tesztelés kulcs nélkül</strong> – a 22 teszt hamis szerverrel fut:</p>
+            <p><strong>Tesztelés kulcs nélkül</strong> – mind a 34 teszt hamis szerverrel fut:</p>
             <div class="code-block">
               <pre><code>python -m unittest discover -s tests -v</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
@@ -346,7 +398,10 @@ python -m minicode</code></pre>
               <table>
                 <thead><tr><th>Kapcsoló</th><th>Jelentése</th></tr></thead>
                 <tbody>
-                  <tr><td><code>--provider &lt;név&gt;</code></td><td>Ezzel a szolgáltatóval kezdjen: <code>groq</code>, <code>google</code>, <code>openrouter</code>, <code>zai</code>, <code>nvidia</code>, <code>ovh</code></td></tr>
+                  <tr><td><code>--app</code></td><td>Asztali app indítása (helyi szerver + app-ablak)</td></tr>
+                  <tr><td><code>--port &lt;N&gt;</code></td><td>Az asztali app portja (alap: automatikus, szabad port)</td></tr>
+                  <tr><td><code>--no-browser</code></td><td>Az asztali app ne nyisson ablakot magától</td></tr>
+                  <tr><td><code>--provider &lt;név&gt;</code></td><td>Ezzel a szolgáltatóval kezdjen: <code>groq</code>, <code>google-ai-studio</code>, <code>openrouter</code>, <code>z-ai</code>, <code>nvidia-nim</code>, <code>ovh-ai-endpoints</code>; a többi név a <code>--providers</code> listában</td></tr>
                   <tr><td><code>--model &lt;id&gt;</code></td><td>A kiválasztott szolgáltató modelljének felülírása</td></tr>
                   <tr><td><code>--root &lt;mappa&gt;</code></td><td>Munkakönyvtár (alap: az aktuális mappa)</td></tr>
                   <tr><td><code>-y</code>, <code>--yes</code></td><td>Minden írást és parancsot engedélyezés nélkül (<code>auto</code>)</td></tr>
@@ -402,7 +457,7 @@ python -m minicode</code></pre>
         <details class="card doc-card">
           <summary>Config és saját szolgáltató</summary>
           <div class="doc-body">
-            <p>A config a <code>~/.minicode/config.json</code>-ban van. A <code>providers</code> lista egyben failover sorrend is; csak azok indulnak, amelyeknek van kulcsa.</p>
+            <p>A config a <code>~/.minicode/config.json</code>-ban van, és mind a 82 használható szolgáltatót tartalmazza (a régebbi, 6 szolgáltatós config automatikusan kiegészül). A <code>providers</code> lista egyben failover sorrend is; a terminálban csak azok indulnak, amelyeknek van kulcsa, a kulcs nélküli szolgáltatókat a <code>--provider</code> kapcsolóval lehet kiválasztani. Az asztali app a kiválasztott szolgáltatót használja elsőként, a többi kulccsal rendelkezőt tartalékként.</p>
             <div class="code-block">
               <pre><code>{
   "providers": [
@@ -439,7 +494,11 @@ python -m minicode</code></pre>
         </div>
         <div class="card">
           <p class="faq-q">Miért nem tud fájlt írni a böngészős demó?</p>
-          <p class="faq-a">A böngészőből indított weboldal biztonsági okból nem fér hozzá a géped fájljaihoz és nem futtathat parancsokat. Ezért a demó virtuális munkakönyvtárban dolgozik. A valódi fájlokhoz és a <code>run_command</code>-hoz telepítsd a terminálos változatot.</p>
+          <p class="faq-a">A böngészőből indított weboldal biztonsági okból nem fér hozzá a géped fájljaihoz és nem futtathat parancsokat. Ezért a demó virtuális munkakönyvtárban dolgozik. A valódi fájlokhoz és a <code>run_command</code>-hoz telepítsd az <strong>asztali appot</strong> (<code>MiniCode.cmd</code> vagy <code>python -m minicode --app</code>) vagy a terminálos változatot.</p>
+        </div>
+        <div class="card">
+          <p class="faq-q">Melyik szolgáltatók működnek kulcs nélkül?</p>
+          <p class="faq-a">Négy szolgáltató a forrásrepó adatai szerint regisztráció nélkül hívható: <strong>OVH AI Endpoints</strong>, <strong>Kilo AI Gateway</strong>, <strong>BlockRun</strong> és <strong>VLM Run Gateway</strong> (lassú limittel). A böngészős demóban és az asztali appban is kiválaszthatók; a többi szolgáltatóhoz ingyenes API-kulcs kell. A részleteket a <a href="#szolgaltatok">szolgáltatólistában</a> találod.</p>
         </div>
         <div class="card">
           <p class="faq-q">Hová kerül az API-kulcs a böngészős demóban?</p>
@@ -447,11 +506,11 @@ python -m minicode</code></pre>
         </div>
         <div class="card">
           <p class="faq-q">A szolgáltató 429-et vagy CORS-hibát ír. Mit tegyek?</p>
-          <p class="faq-a">429 = elérted a limitet: várj egy kicsit, vagy válts szolgáltatót/modellt. CORS-hiba = a szolgáltató nem engedi a böngészőből indított hívásokat: próbáld az OpenRoutert, a Groqot vagy a Google AI Studio-t, vagy használd a terminálos MiniCode-ot, ahol nincs ilyen korlát (és ott automatikus a failover is).</p>
+          <p class="faq-a">429 = elérted a limitet: várj egy kicsit, vagy válts szolgáltatót/modellt. CORS-hiba = a szolgáltató nem engedi a böngészőből indított hívásokat: próbáld az OpenRoutert, a Groqot vagy a Google AI Studio-t, vagy használd az asztali/terminálos MiniCode-ot, ahol nincs ilyen korlát (és ott automatikus a failover is).</p>
         </div>
         <div class="card">
           <p class="faq-q">Támogatja a Claude Code-hoz használt Anthropic API-t vagy az MCP-t?</p>
-          <p class="faq-a">Nem. Csak az OpenAI-kompatibilis <code>/chat/completions</code> végpontok és a tool calling működik. Az Anthropic natív API-ja és az MCP szerverek nincsenek benne – ezek bővítményként lennének hozzáadhatók.</p>
+          <p class="faq-a">Nem. Csak az OpenAI-kompatibilis <code>/chat/completions</code> végpontok és a tool calling működik – a 89 szolgáltatóból 82 ilyen. A maradék 7 (Cloudflare Workers AI, Krafton Raon, IBM watsonx.ai, Modal, Cerebrium, Google Vertex AI Express Mode, Replicate) ezért nem használható a MiniCode-dal. Az Anthropic natív API-ja és az MCP szerverek nincsenek benne – ezek bővítményként lennének hozzáadhatók.</p>
         </div>
         <div class="card">
           <p class="faq-q">Honnan származnak a szolgáltatói adatok?</p>
@@ -464,7 +523,7 @@ python -m minicode</code></pre>
   <footer class="site-footer">
     <div class="footer-inner">
       <div>
-        <p><strong style="color:var(--text)">MiniCode</strong> – saját használatra készült, OpenCode-szerű kódoló agent a terminálba, ingyenes AI API-kra építve.</p>
+        <p><strong style="color:var(--text)">MiniCode</strong> – saját használatra készült, OpenCode-szerű kódoló agent terminálba és asztali appként, 82 ingyenes AI szolgáltatóra építve.</p>
         <p>A böngészős demó kizárólag a látogató böngészőjében fut, virtuális fájlokkal; semmilyen adatot nem küld a szervernek. A kulcsot a választott szolgáltatónak továbbítja.</p>
         <p>Ez az oldal a <a href="https://github.com/Testfiok/idk" target="_blank" rel="noopener">Testfiok/idk</a> repó <code>minicode-site/</code> mappájából készült, GitHub Pages-en.</p>
       </div>
@@ -481,6 +540,8 @@ python -m minicode</code></pre>
     <p style="max-width:1120px;margin:0 auto;padding:16px 20px;color:#f0c674">A böngészős demóhoz JavaScript kell. A telepítési útmutató és a dokumentáció JavaScript nélkül is használható.</p>
   </noscript>
 
+  <script src="assets/catalog.js" defer></script>
+  <script src="assets/providers.js" defer></script>
   <script src="assets/playground.js" defer></script>
   <script src="assets/app.js" defer></script>
 </body>
