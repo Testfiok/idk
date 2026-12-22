@@ -58,7 +58,7 @@
           <a class="btn btn-ghost" href="#szolgaltatok">Mind a 89 szolgáltató</a>
           <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">Forráskód ↗</a>
         </div>
-        <p class="hero-note"><strong>Windows-on:</strong> töltsd le a <code>MiniCode.exe</code>-t a <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Releases</a> oldalról, és indítsd dupla klikkel – natív ablakban nyílik meg, Python nélkül. Az exe nincs kódaláírva, ezért az első indításnál a SmartScreen figyelmeztethet (<em>More info → Run anyway</em>).</p>
+        <p class="hero-note"><strong>Windows-on:</strong> töltsd le a <code>MiniCode.exe</code>-t a <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Releases</a> oldalról, és indítsd dupla klikkel – natív ablakban nyílik meg, Python nélkül. Az exe nincs kódaláírva („Unknown publisher”), ezért az első indításnál a SmartScreen piros „Windows protected your PC” ablakot mutathat: kattints a <strong>Run anyway</strong> gombra – ez nem vírusirtó-találat, csak az ismeretlen kiadó jelzése. Ha egyáltalán nem akarod látni, töltsd le parancssorból a <a href="#telepites">Telepítés</a> részben leírt módon.</p>
         <p class="hero-note">A böngészős demóhoz elég egy ingyenes API-kulcs (pl. Groq vagy OpenRouter), de <strong>kulcs nélkül is kipróbálható</strong> (pl. OVH AI Endpoints) – a kulcs a böngésződben marad.</p>
       </div>
 
@@ -340,6 +340,15 @@
               <a class="btn btn-primary" href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">MiniCode.exe letöltése</a>
               <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">minicode-app a GitHubon ↗</a>
             </div>
+            <p><strong>Piros „Windows protected your PC” (Unknown publisher) ablak?</strong> Az exe nincs kódaláírva, ezért a SmartScreen
+              az első indításnál figyelmeztet – ez nem vírusirtó-találat. Kattints a <strong>Run anyway</strong> gombra.
+              Ha egyáltalán nem akarod látni: töltsd le parancssorból – a <code>curl.exe</code> a Windows 10/11 része, és nem teszi
+              a fájlra az „internetről származó” jelölést, ezért a SmartScreen nem blokkolja. Vagy oldd fel a letöltött fájlt:
+              <code>Unblock-File .\MiniCode.exe</code> (jobb klikk → Tulajdonságok → <em>Unblock</em>).</p>
+            <div class="code-block">
+              <pre><code>curl.exe -L -o MiniCode.exe https://github.com/Testfiok/idk/releases/latest/download/MiniCode.exe</code></pre>
+              <button class="copy-btn" type="button" data-copy>Másolás</button>
+            </div>
             <p><strong>Forrásból (bármely rendszeren, Python 3.10+):</strong> töltsd le a repót ZIP-ben, csomagold ki, majd a <code>minicode-app</code> mappából futtasd:</p>
             <div class="code-block">
               <pre><code>cd minicode-app
@@ -514,6 +523,10 @@ python -m minicode</code></pre>
         <div class="card">
           <p class="faq-q">Miért nem tud fájlt írni a böngészős demó?</p>
           <p class="faq-a">A böngészőből indított weboldal biztonsági okból nem fér hozzá a géped fájljaihoz és nem futtathat parancsokat. Ezért a demó virtuális munkakönyvtárban dolgozik. A valódi fájlokhoz és a <code>run_command</code>-hoz töltsd le a <strong>Windows appot</strong> (<code>MiniCode.exe</code> a <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Releases</a> oldalról – nem kell hozzá Python), vagy indítsd forrásból: <code>MiniCode.cmd</code>, <code>python -m minicode --app</code>, illetve a terminálos változat.</p>
+        </div>
+        <div class="card">
+          <p class="faq-q">Miért írja a Windows, hogy „Windows protected your PC” / „Unknown publisher”?</p>
+          <p class="faq-a">Ez a Microsoft Defender SmartScreen figyelmeztetése, nem vírusirtó-találat: a <code>MiniCode.exe</code> nincs kódaláírva, ezért a Windows nem ismeri a kiadóját. Az exe a repó forrásából, GitHub Actionsön készül, és a fejlesztőgépen a Defender célzott vizsgálata nem talált benne semmit. Kattints a <strong>Run anyway</strong> gombra – vagy töltsd le parancssorból: <code>curl.exe -L -o MiniCode.exe https://github.com/Testfiok/idk/releases/latest/download/MiniCode.exe</code> (így nem kerül rá „internetről származó” jelölés), illetve oldd fel a fájlt: <code>Unblock-File .\MiniCode.exe</code>. A végleges megoldás a kódaláírás (fizetős tanúsítvány); addig minden aláírás nélküli exe-nél megjelenik az első indításnál.</p>
         </div>
         <div class="card">
           <p class="faq-q">Melyik szolgáltatók működnek kulcs nélkül?</p>

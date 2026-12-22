@@ -17,6 +17,11 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # Opcionális kódaláírás: ha a repó titkai között be van állítva a WIN_CERT_PFX (base64 .pfx tanúsítvány)
+      # és a WIN_CERT_PASSWORD, az exe-t a fordítás után signtool.exe írja alá. Ha nincs beállítva, a lépés kimarad.
+      WIN_CERT_PFX: ${{ secrets.WIN_CERT_PFX }}
+      WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
 
     steps:
       - name: Checkout
@@ -37,6 +42,26 @@ jobs:
       - name: MiniCode.exe fordítása
         working-directory: minicode-app
         run: python -m PyInstaller MiniCode.spec --noconfirm
+
+      - name: Kódaláírás (ha a WIN_CERT_PFX titok be van állítva)
+        if: ${{ env.WIN_CERT_PFX != '' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP 'minicode-cert.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw 'Nem található a signtool.exe a Windows Kits alatt.' }
+            & $signtool.FullName sign /fd SHA256 /td SHA256 /tr 'http://timestamp.digicert.com' /f $pfx /p $env:WIN_CERT_PASSWORD 'minicode-app\dist\MiniCode.exe'
+            if ($LASTEXITCODE -ne 0) { throw "A signtool.exe hibával lépett ki: $LASTEXITCODE" }
+            & $signtool.FullName verify /pa /v 'minicode-app\dist\MiniCode.exe'
+            if ($LASTEXITCODE -ne 0) { throw "Az aláírás ellenőrzése sikertelen: $LASTEXITCODE" }
+            Write-Host 'A MiniCode.exe aláírva.'
+          } finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Artifact feltöltése
         uses: actions/upload-artifact@v4
@@ -66,7 +91,7 @@ jobs:
 
           ### Jó tudni
           - Kell hozzá a **Microsoft Edge WebView2 futtatókörnyezet** (Windows 11-en és a frissített Windows 10-en alapból ott van; ha hiányzik, a telepítőt a Microsoft oldaláról lehet letölteni).
-          - Az exe **nincs kódaláírva**, ezért az első indításkor a SmartScreen „Windows protected your PC” figyelmeztetést mutathat: *More info → Run anyway*.
+          - Ha az exe **nincs kódaláírva** (a repóban nincs beállítva a `WIN_CERT_PFX` titok), az első indításkor a SmartScreen piros „Windows protected your PC” ablakot mutathat („Unknown publisher”). Ez **nem vírusirtó-találat**, csak az ismeretlen kiadó jelzése: kattints a **Run anyway** gombra. Ha egyáltalán nem akarod látni, töltsd le parancssorból (a `curl.exe` nem teszi a fájlra az „internetről származó” jelölést): `curl.exe -L -o MiniCode.exe https://github.com/Testfiok/idk/releases/latest/download/MiniCode.exe`, vagy oldd fel a letöltött fájlt: `Unblock-File .\MiniCode.exe` (jobb klikk → Tulajdonságok → *Unblock*). A végleges megoldás a kódaláírás (fizetős tanúsítvány, pl. Azure Trusted Signing vagy CA-tól vásárolt OV/EV tanúsítvány; nyílt forrású projekteknek a SignPath Foundation ingyen biztosít aláírást) – ha a repó titkai között van `WIN_CERT_PFX` és `WIN_CERT_PASSWORD`, a workflow automatikusan aláírja az exe-t.
           - Az API-kulcsok a saját gépeden, a `%USERPROFILE%\.minicode\config.json` fájlban tárolódnak (csak te olvashatod); a felület soha nem kapja vissza őket.
           - Parancssorból ugyanez: `MiniCode.exe --app --root D:\projektek\sajatom` (natív ablak), `MiniCode.exe --app --browser-window` (Edge/Chrome app-ablak), `MiniCode.exe --help`.
           - Forrásból: `python -m minicode --app` (a natív ablakhoz `pip install pywebview` kell, enélkül Edge/Chrome app-ablak nyílik).

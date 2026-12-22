@@ -53,9 +53,46 @@ Jó tudni az exe-ről:
 - Kell hozzá a **Microsoft Edge WebView2 futtatókörnyezet** – Windows 11-en és a frissített Windows 10-en
   alapból ott van. Ha mégsem indulna el a natív ablak, a MiniCode automatikusan Edge/Chrome app-ablakkal próbálkozik.
 - Az exe **nincs kódaláírva** (az ehhez való tanúsítvány fizetős), ezért az első indításkor a Windows SmartScreen
-  „Windows protected your PC” figyelmeztetést mutathat: *More info → Run anyway*.
+  piros „Windows protected your PC” ablakot mutathat („Unknown publisher”): kattints a *Run anyway* gombra.
+  Miért van ez, és hogyan kerülhető el: lásd a következő részt.
 - Az API-kulcsok a gépeden, a `%USERPROFILE%\.minicode\config.json` fájlban tárolódnak; a felület soha nem kapja vissza őket.
 - `MiniCode.exe --help` kiírja az összes kapcsolót; argumentum nélkül mindig az asztali app indul.
+
+### „Windows protected your PC” – mit tegyek?
+
+A letöltött `MiniCode.exe` első indításakor a Microsoft Defender SmartScreen piros ablakot mutathat:
+
+> Windows protected your PC — Microsoft Defender SmartScreen prevented an unrecognised app from starting…
+> Application: MiniCode.exe · Publisher: Unknown publisher
+
+Ez **nem vírusirtó-találat**, hanem az „ismeretlen kiadó” figyelmeztetése: az exe nincs kódaláírva, ezért a Windows
+nem tudja, ki adta ki. A MiniCode forráskódja itt van a repóban, az exe a GitHub Actionsön, ebből a forrásból készül
+(`.github/workflows/windows-app.yml`), és a fejlesztőgépen a Windows Defender célzott vizsgálata (friss adatbázissal)
+nem talált benne semmit.
+
+Három mód, hogy ne akadjon meg a SmartScreenen:
+
+1. **Run anyway** – a piros ablakban kattints a *Run anyway* gombra. A Windows a fájlra megjegyzi, hogy te engedélyezted,
+   és legközelebb nem kérdez rá újra.
+2. **Letöltés parancssorból** – a `curl.exe` a Windows 10/11 része, és nem teszi a fájlra az „internetről származó”
+   jelölést (Mark of the Web), ezért a SmartScreen nem blokkolja. PowerShellbe vagy Parancssorba (cmd) írd be:
+
+   ```powershell
+   curl.exe -L -o MiniCode.exe https://github.com/Testfiok/idk/releases/latest/download/MiniCode.exe
+   ```
+
+3. **A letöltött fájl feloldása** – jobb klikk a `MiniCode.exe`-re → *Tulajdonságok* → pipáld be az *Unblock* („Feloldás”)
+   négyzetet → *OK*; vagy PowerShellben:
+
+   ```powershell
+   Unblock-File .\MiniCode.exe
+   ```
+
+A végleges megoldás a **kódaláírás**: ha a repó kap code-signing tanúsítványt (fizetős, pl. Azure Trusted Signing
+vagy egy CA-tól vásárolt OV/EV tanúsítvány; nyílt forrású projekteknek a SignPath Foundation ingyen biztosít aláírást),
+akkor a workflow már aláírja az exe-t, ha a repó titkai közé beállítod a `WIN_CERT_PFX` és a `WIN_CERT_PASSWORD`
+secretet – és a Windows többé nem írja, hogy „Unknown publisher”. A tanúsítvány nélkül a figyelmeztetés
+nem kapcsolható ki megbízhatóan: ez a Windows beépített védelme az aláírás nélküli, ismeretlen programok ellen.
 
 ## Gyors indítás – asztali app forrásból (Windows)
 
@@ -92,6 +129,11 @@ A kész exe a GitHub Releases oldalon van; a build a [`.github/workflows/windows
 workflow-val történik: `app-v*` tag pusholásakor (pl. `git tag app-v0.1.0 && git push origin app-v0.1.0`)
 Windows runneren lefuttatja a teszteket, fordít, és a `MiniCode.exe`-t a Release-hez csatolja. Kézzel is indítható
 (Actions → windows-app → Run workflow), ilyenkor csak artifactként tölti fel.
+
+**Kódaláírás (opcionális, a SmartScreen ellen):** ha a repó *Settings → Secrets and variables → Actions* oldalán
+be van állítva a `WIN_CERT_PFX` (a `.pfx` tanúsítvány base64-ben) és a `WIN_CERT_PASSWORD` titok, a workflow az exe
+fordítása után `signtool.exe`-vel aláírja és időbélyeggel látja el a `MiniCode.exe`-t, mielőtt feltöltené. Ha a titkok
+nincsenek beállítva, ez a lépés kimarad, és az exe aláírás nélkül készül.
 
 Helyi build (Windows, Python 3.10+):
 
@@ -294,9 +336,11 @@ indítás a munkakönyvtárral és `--app`-pal megy.
 
 ## Ismert korlátok
 
-- A **`MiniCode.exe` nincs kódaláírva**, ezért az első indításkor a SmartScreen figyelmeztethet (More info → Run anyway).
-  A natív ablakhoz Edge WebView2 futtatókörnyezet kell (Windows 11-en és a frissített Windows 10-en alapból van);
-  ha nincs, az app Edge/Chrome app-ablakkal próbálkozik.
+- A **`MiniCode.exe` nincs kódaláírva**, ezért az első indításkor a SmartScreen piros „Windows protected your PC”
+  ablakot mutathat („Unknown publisher”): kattints a *Run anyway* gombra, vagy töltsd le parancssorból (`curl.exe`),
+  illetve oldd fel a fájlt (`Unblock-File`). A részletek és a kódaláírás lehetősége fentebb, a
+  „Windows protected your PC” című részben vannak. A natív ablakhoz Edge WebView2 futtatókörnyezet kell
+  (Windows 11-en és a frissített Windows 10-en alapból van); ha nincs, az app Edge/Chrome app-ablakkal próbálkozik.
 - Az exe a fejlesztőgépen, WebView2 alatt, hamis LLM-mel lett végigtesztelve (indítás, ablak, 82 szolgáltató, chat,
   engedélykérés elfogadás/elutasítás, valódi fájl a lemezen, fájlnézet, tiszta kilépés az ablak bezárásakor).
   **Tiszta gépen (Python és WebView2 nélkül) nincs tesztelve**, és valódi szolgáltatóval sem.
