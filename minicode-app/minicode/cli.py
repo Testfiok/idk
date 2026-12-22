@@ -236,7 +236,7 @@ def repl(agent: Agent, cfg: Config, ui: UI, cfg_file: Path) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="minicode",
-        description="MiniCode – ingyenes AI API-kra épülő, OpenCode-szerű kódoló agent a terminálba.",
+        description="MiniCode – ingyenes AI API-kra épülő, OpenCode-szerű kódoló agent terminálba és Windows asztali appként.",
     )
     p.add_argument("task", nargs="*", help="A feladat szövege. Ha megadod, egy körben lefut és kilép.")
     p.add_argument("--config", type=Path, help="Config fájl helye (alap: ~/.minicode/config.json)")
@@ -251,7 +251,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--providers", action="store_true", help="Szolgáltatók és kulcsok állapota, majd kilépés")
     p.add_argument("--app", action="store_true", help="Asztali app indítása (helyi felület, valódi fájlokkal a munkakönyvtárban)")
     p.add_argument("--port", type=int, default=0, help="Az asztali app portja (alap: automatikus, szabad port)")
-    p.add_argument("--no-browser", action="store_true", help="Az asztali app ne nyisson app-ablakot magától")
+    p.add_argument("--no-browser", action="store_true", help="Az asztali app ne nyisson ablakot (csak a helyi szerver indul)")
+    p.add_argument("--browser-window", action="store_true", help="Az asztali app böngészős app-ablakát használja a natív Windows ablak helyett")
     p.add_argument("--no-color", action="store_true", help="Színek kikapcsolása")
     p.add_argument("--version", action="version", version=f"minicode {__version__}")
     return p
@@ -290,7 +291,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.app:
         from .desktop import run_app
 
-        return run_app(cfg, root=root, mode=mode, port=args.port, open_window=not args.no_browser, cfg_file=cfg_file)
+        return run_app(
+            cfg,
+            root=root,
+            mode=mode,
+            port=args.port,
+            open_window=not args.no_browser,
+            cfg_file=cfg_file,
+            native_window=not args.browser_window,
+        )
 
     available = cfg.available()
     if args.provider:

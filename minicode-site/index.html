@@ -36,6 +36,7 @@
     <section class="hero" id="kezdet">
       <div>
         <div class="hero-badges">
+          <span class="pill"><strong>.exe</strong> Windows app</span>
           <span class="pill"><strong>0</strong> külső függőség</span>
           <span class="pill"><strong>Python</strong> 3.10+</span>
           <span class="pill"><strong>82</strong> ingyenes szolgáltató</span>
@@ -47,14 +48,17 @@
           A MiniCode olyan, mint egy saját OpenCode: adsz neki egy feladatot, ő pedig fájlokat olvas és ír,
           kódot szerkeszt, keres és parancsokat futtat a munkakönyvtáradban. A válaszokat ingyenes
           OpenAI-kompatibilis szolgáltatóktól kéri, és ha az egyik eléri a limitet, automatikusan a következőre vált.
-          Terminálban és <strong>asztali appként</strong> is fut; a böngészős demó virtuális munkakönyvtárral mutatja meg ugyanazt.
+          Fut <strong>Windows asztali appként</strong> (letölthető <code>MiniCode.exe</code>, nem kell hozzá Python), forrásból terminálban és app-ablakban is;
+          a böngészős demó virtuális munkakönyvtárral mutatja meg ugyanazt.
         </p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#kiprobalas">Kipróbálom böngészőben</a>
-          <a class="btn btn-ghost" href="#telepites">Asztali app telepítése</a>
+          <a class="btn btn-primary" href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Windows app letöltése (.exe)</a>
+          <a class="btn btn-ghost" href="#kiprobalas">Kipróbálom böngészőben</a>
+          <a class="btn btn-ghost" href="#telepites">Telepítés</a>
           <a class="btn btn-ghost" href="#szolgaltatok">Mind a 89 szolgáltató</a>
           <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">Forráskód ↗</a>
         </div>
+        <p class="hero-note"><strong>Windows-on:</strong> töltsd le a <code>MiniCode.exe</code>-t a <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Releases</a> oldalról, és indítsd dupla klikkel – natív ablakban nyílik meg, Python nélkül. Az exe nincs kódaláírva, ezért az első indításnál a SmartScreen figyelmeztethet (<em>More info → Run anyway</em>).</p>
         <p class="hero-note">A böngészős demóhoz elég egy ingyenes API-kulcs (pl. Groq vagy OpenRouter), de <strong>kulcs nélkül is kipróbálható</strong> (pl. OVH AI Endpoints) – a kulcs a böngésződben marad.</p>
       </div>
 
@@ -118,12 +122,12 @@
         <article class="card feature">
           <div class="ico" aria-hidden="true">🐍</div>
           <h3>Csak a Python szabványkönyvtára</h3>
-          <p>Nincs <code>pip install</code>, nincs <code>node_modules</code>. Egy <code>python -m minicode</code> paranccsal indul, Windows, Linux és macOS alatt.</p>
+          <p>Forrásból futtatva nincs <code>pip install</code>, nincs <code>node_modules</code>: egy <code>python -m minicode</code> paranccsal indul, Windows, Linux és macOS alatt.</p>
         </article>
         <article class="card feature">
           <div class="ico" aria-hidden="true">🖥</div>
-          <h3>Asztali app saját ablakban</h3>
-          <p><code>MiniCode.cmd</code> (Windows) vagy <code>python -m minicode --app</code>: helyi szerver, saját app-ablak, valódi fájlok a gépeden, engedélykártyák minden íráshoz és parancshoz.</p>
+          <h3>Windows app saját ablakban</h3>
+          <p><code>MiniCode.exe</code>: natív Windows ablak (Edge WebView2), <strong>Python nélkül</strong>, dupla klikkre. Forrásból: <code>MiniCode.cmd</code> vagy <code>python -m minicode --app</code>. Helyi szerver, valódi fájlok a gépeden, engedélykártyák minden íráshoz és parancshoz.</p>
         </article>
         <article class="card feature">
           <div class="ico" aria-hidden="true">🔌</div>
@@ -236,8 +240,8 @@
       <p class="play-disclaimer">
         <strong>Hogyan működik?</strong> A böngésző közvetlenül a választott szolgáltatót hívja a saját kulcsoddal,
         amelyet csak a szolgáltatónak küld el (a „Megjegyzem” bekapcsolásakor a böngésződ tárhelyén tárol).
-        A demó fájleszközei virtuálisak: <strong>valódi fájlt nem ír és parancsot nem futtat</strong> – azokhoz telepítsd az
-        asztali appot vagy a terminálos változatot. Ha a szolgáltató tiltja a böngészőből indított hívásokat (CORS), a hibaüzenet jelzi;
+        A demó fájleszközei virtuálisak: <strong>valódi fájlt nem ír és parancsot nem futtat</strong> – azokhoz töltsd le a
+        Windows appot (<code>MiniCode.exe</code>), vagy indítsd az asztali appot / a terminálos változatot. Ha a szolgáltató tiltja a böngészőből indított hívásokat (CORS), a hibaüzenet jelzi;
         ilyenkor próbáld az OpenRoutert, a Groqot vagy a Google AI Studio-t.
       </p>
     </section>
@@ -269,8 +273,10 @@
       <div class="section-head">
         <span class="eyebrow">Telepítés</span>
         <h2 id="telepites-cim">Három lépés, és fut a gépeden</h2>
-        <p>Csak Python 3.10 vagy újabb kell. A kód a repó <code>minicode-app/</code> mappájában van.
-          <strong>Windows-on a leggyorsabb út:</strong> dupla klikk a <code>minicode-app\MiniCode.cmd</code>-re – az asztali appot indítja.</p>
+        <p><strong>Windows-on nincs szükség Pythonra:</strong> töltsd le a <code>MiniCode.exe</code>-t a
+          <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Releases</a> oldalról, és indítsd dupla klikkel.
+          Forrásból futtatva (bármely rendszeren) Python 3.10 vagy újabb kell; a kód a repó <code>minicode-app/</code> mappájában van,
+          Windows-on a <code>MiniCode.cmd</code> indítja az asztali appot.</p>
       </div>
 
       <div class="install-grid">
@@ -326,19 +332,26 @@
 
           <li class="step">
             <h3>Töltsd le és indítsd el</h3>
-            <p>Töltsd le a repót ZIP-ben, csomagold ki, majd a <code>minicode-app</code> mappából futtasd:</p>
+            <p><strong>Windows app (nem kell Python):</strong> töltsd le a <code>MiniCode.exe</code>-t, tedd egy mappába (pl. Asztal), és dupla klikkel indítsd.
+              Natív Windows ablakban nyílik meg: bal oldalon szolgáltató és kulcs, középen a beszélgetés, jobb oldalon a munkakönyvtárad fájljai.
+              A munkakönyvtár alapból <code>%USERPROFILE%\MiniCode-workspace</code> (másikat így adhatsz meg: <code>MiniCode.exe --app --root D:\projektek\sajatom</code>).
+              A natív ablakhoz Edge WebView2 futtatókörnyezet kell (Windows 11-en és a frissített Windows 10-en alapból ott van).</p>
+            <div class="hero-actions" style="margin:2px 0 10px">
+              <a class="btn btn-primary" href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">MiniCode.exe letöltése</a>
+              <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">minicode-app a GitHubon ↗</a>
+            </div>
+            <p><strong>Forrásból (bármely rendszeren, Python 3.10+):</strong> töltsd le a repót ZIP-ben, csomagold ki, majd a <code>minicode-app</code> mappából futtasd:</p>
             <div class="code-block">
               <pre><code>cd minicode-app
 python -m minicode</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
             </div>
-            <p><strong>Asztali app (Windows):</strong> dupla klikk a <code>minicode-app\MiniCode.cmd</code>-re, vagy <code>python -m minicode --app</code>.
-              Megnyílik egy saját app-ablak: bal oldalon szolgáltató és kulcs, középen a beszélgetés, jobb oldalon a munkakönyvtárad fájljai.
-              A munkakönyvtár alapból <code>%USERPROFILE%\MiniCode-workspace</code> (másikat a <code>--root</code> kapcsolóval adhatsz meg).</p>
+            <p><strong>Asztali app forrásból (Windows):</strong> dupla klikk a <code>minicode-app\MiniCode.cmd</code>-re, vagy <code>python -m minicode --app</code>.
+              Ugyanaz a felület nyílik meg natív ablakban, ha telepítve van a <code>pywebview</code> (<code>pip install pywebview</code>),
+              különben Edge/Chrome app-ablakban (<code>--browser-window</code> kapcsolóval mindig).</p>
             <p>Első futáskor létrejön a config (<code>~/.minicode/config.json</code>) mind a 82 használható szolgáltatóval. Ha nincs kulcs, a program kiírja, mit hova kell tenni.</p>
             <div class="hero-actions" style="margin:2px 0 0">
-              <a class="btn btn-primary" href="https://github.com/Testfiok/idk/archive/refs/heads/main.zip" target="_blank" rel="noopener">Repó letöltése ZIP-ben</a>
-              <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">minicode-app a GitHubon ↗</a>
+              <a class="btn btn-ghost" href="https://github.com/Testfiok/idk/archive/refs/heads/main.zip" target="_blank" rel="noopener">Repó letöltése ZIP-ben</a>
             </div>
           </li>
         </ol>
@@ -346,7 +359,12 @@ python -m minicode</code></pre>
         <div class="card">
           <div class="side-title" style="margin-bottom:8px">Tippek az induláshoz</div>
           <div class="doc-body" style="padding:0;border:0">
-            <p><strong>Asztali app</strong> – saját ablak, valódi fájlokkal a gépeden:</p>
+            <p><strong>Windows app (.exe)</strong> – Python nélkül, natív ablakban, saját munkakönyvtárral:</p>
+            <div class="code-block">
+              <pre><code>MiniCode.exe --app --root D:\projektek\sajatom</code></pre>
+              <button class="copy-btn" type="button" data-copy>Másolás</button>
+            </div>
+            <p><strong>Asztali app forrásból</strong> – saját ablak, valódi fájlokkal a gépeden:</p>
             <div class="code-block">
               <pre><code>python -m minicode --app</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
@@ -371,7 +389,7 @@ python -m minicode</code></pre>
               <pre><code>python -m minicode --provider google-ai-studio "…"</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
             </div>
-            <p><strong>Tesztelés kulcs nélkül</strong> – mind a 34 teszt hamis szerverrel fut:</p>
+            <p><strong>Tesztelés kulcs nélkül</strong> – mind a 39 teszt hamis szerverrel fut:</p>
             <div class="code-block">
               <pre><code>python -m unittest discover -s tests -v</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
@@ -398,9 +416,10 @@ python -m minicode</code></pre>
               <table>
                 <thead><tr><th>Kapcsoló</th><th>Jelentése</th></tr></thead>
                 <tbody>
-                  <tr><td><code>--app</code></td><td>Asztali app indítása (helyi szerver + app-ablak)</td></tr>
+                  <tr><td><code>--app</code></td><td>Asztali app indítása (helyi szerver + natív Windows ablak, vagy app-ablak)</td></tr>
                   <tr><td><code>--port &lt;N&gt;</code></td><td>Az asztali app portja (alap: automatikus, szabad port)</td></tr>
-                  <tr><td><code>--no-browser</code></td><td>Az asztali app ne nyisson ablakot magától</td></tr>
+                  <tr><td><code>--no-browser</code></td><td>Az asztali app ne nyisson ablakot (csak a helyi szerver indul, a cím a konzolra kerül)</td></tr>
+                  <tr><td><code>--browser-window</code></td><td>Az asztali app Edge/Chrome app-ablakát használja a natív Windows ablak helyett</td></tr>
                   <tr><td><code>--provider &lt;név&gt;</code></td><td>Ezzel a szolgáltatóval kezdjen: <code>groq</code>, <code>google-ai-studio</code>, <code>openrouter</code>, <code>z-ai</code>, <code>nvidia-nim</code>, <code>ovh-ai-endpoints</code>; a többi név a <code>--providers</code> listában</td></tr>
                   <tr><td><code>--model &lt;id&gt;</code></td><td>A kiválasztott szolgáltató modelljének felülírása</td></tr>
                   <tr><td><code>--root &lt;mappa&gt;</code></td><td>Munkakönyvtár (alap: az aktuális mappa)</td></tr>
@@ -494,7 +513,7 @@ python -m minicode</code></pre>
         </div>
         <div class="card">
           <p class="faq-q">Miért nem tud fájlt írni a böngészős demó?</p>
-          <p class="faq-a">A böngészőből indított weboldal biztonsági okból nem fér hozzá a géped fájljaihoz és nem futtathat parancsokat. Ezért a demó virtuális munkakönyvtárban dolgozik. A valódi fájlokhoz és a <code>run_command</code>-hoz telepítsd az <strong>asztali appot</strong> (<code>MiniCode.cmd</code> vagy <code>python -m minicode --app</code>) vagy a terminálos változatot.</p>
+          <p class="faq-a">A böngészőből indított weboldal biztonsági okból nem fér hozzá a géped fájljaihoz és nem futtathat parancsokat. Ezért a demó virtuális munkakönyvtárban dolgozik. A valódi fájlokhoz és a <code>run_command</code>-hoz töltsd le a <strong>Windows appot</strong> (<code>MiniCode.exe</code> a <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">Releases</a> oldalról – nem kell hozzá Python), vagy indítsd forrásból: <code>MiniCode.cmd</code>, <code>python -m minicode --app</code>, illetve a terminálos változat.</p>
         </div>
         <div class="card">
           <p class="faq-q">Melyik szolgáltatók működnek kulcs nélkül?</p>
@@ -523,11 +542,12 @@ python -m minicode</code></pre>
   <footer class="site-footer">
     <div class="footer-inner">
       <div>
-        <p><strong style="color:var(--text)">MiniCode</strong> – saját használatra készült, OpenCode-szerű kódoló agent terminálba és asztali appként, 82 ingyenes AI szolgáltatóra építve.</p>
+        <p><strong style="color:var(--text)">MiniCode</strong> – saját használatra készült, OpenCode-szerű kódoló agent Windows asztali appként (<code>MiniCode.exe</code>), terminálba és app-ablakba, 82 ingyenes AI szolgáltatóra építve.</p>
         <p>A böngészős demó kizárólag a látogató böngészőjében fut, virtuális fájlokkal; semmilyen adatot nem küld a szervernek. A kulcsot a választott szolgáltatónak továbbítja.</p>
         <p>Ez az oldal a <a href="https://github.com/Testfiok/idk" target="_blank" rel="noopener">Testfiok/idk</a> repó <code>minicode-site/</code> mappájából készült, GitHub Pages-en.</p>
       </div>
       <nav class="footer-links" aria-label="Lábléc linkek">
+        <a href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">MiniCode.exe letöltése (Releases) ↓</a>
         <a href="https://github.com/Testfiok/idk/tree/main/minicode-app" target="_blank" rel="noopener">minicode-app forráskód ↗</a>
         <a href="https://github.com/Testfiok/idk/tree/main/minicode-site" target="_blank" rel="noopener">Az oldal forrása (minicode-site) ↗</a>
         <a href="https://github.com/Testfiok/idk" target="_blank" rel="noopener">Testfiok/idk repó ↗</a>

@@ -1,0 +1,80 @@
+name: windows-app
+
+# A MiniCode.exe (Windows asztali app, PyInstaller + pywebview/WebView2) fordítása és feltöltése.
+# Kiváltó: app-v* tag push (pl. app-v0.1.0), vagy kézi indítás (Actions -> windows-app -> Run workflow).
+# A kész MiniCode.exe a Releases oldalon érhető el: https://github.com/Testfiok/idk/releases/latest
+# Új verzió kiadása:  git tag app-v0.2.0 && git push origin app-v0.2.0
+
+on:
+  push:
+    tags:
+      - "app-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: PyInstaller és pywebview telepítése (csak fordításhoz kell)
+        run: python -m pip install --disable-pip-version-check pyinstaller pywebview
+
+      - name: Python tesztek
+        working-directory: minicode-app
+        run: python -m unittest discover -s tests
+
+      - name: MiniCode.exe fordítása
+        working-directory: minicode-app
+        run: python -m PyInstaller MiniCode.spec --noconfirm
+
+      - name: Artifact feltöltése
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniCode-windows
+          path: minicode-app/dist/MiniCode.exe
+          if-no-files-found: error
+
+      - name: Release feltöltése (app-v* tag esetén)
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          cat > release-notes.md <<'EOF'
+          **MiniCode – Windows asztali alkalmazás** (natív ablak, Edge WebView2 motor).
+
+          A `MiniCode.exe` ebben a kiadásban van csatolva. **Nem kell hozzá Python** – letöltöd, és dupla klikkel indítod.
+
+          ### Használat
+          1. Töltsd le a `MiniCode.exe`-t, és tedd egy mappába (pl. Asztal).
+          2. Dupla klikk: megnyílik a MiniCode ablaka. A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
+          3. A bal oldalon válassz szolgáltatót és modellt, írd be az ingyenes API-kulcsod a „API-kulcs” mezőbe, és nyomj a „Mentés” gombra. Ha még nincs kulcsod, válassz kulcs nélkül használhatót: OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway.
+          4. Írd be a feladatot középen (Enter: küldés). „Kérdés” módban minden írás és parancs előtt engedélyt kér egy kártyán.
+
+          ### Jó tudni
+          - Kell hozzá a **Microsoft Edge WebView2 futtatókörnyezet** (Windows 11-en és a frissített Windows 10-en alapból ott van; ha hiányzik, a telepítőt a Microsoft oldaláról lehet letölteni).
+          - Az exe **nincs kódaláírva**, ezért az első indításkor a SmartScreen „Windows protected your PC” figyelmeztetést mutathat: *More info → Run anyway*.
+          - Az API-kulcsok a saját gépeden, a `%USERPROFILE%\.minicode\config.json` fájlban tárolódnak (csak te olvashatod); a felület soha nem kapja vissza őket.
+          - Parancssorból ugyanez: `MiniCode.exe --app --root D:\projektek\sajatom` (natív ablak), `MiniCode.exe --app --browser-window` (Edge/Chrome app-ablak), `MiniCode.exe --help`.
+          - Forrásból: `python -m minicode --app` (a natív ablakhoz `pip install pywebview` kell, enélkül Edge/Chrome app-ablak nyílik).
+
+          Mind a 82 használható ingyenes szolgáltató és 415 chat-modell a katalógusban; részletek: [minicode-app/README.md](https://github.com/Testfiok/idk/blob/main/minicode-app/README.md) és az oldal: https://testfiok.github.io/idk/
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" minicode-app/dist/MiniCode.exe --clobber
+          else
+            gh release create "$TAG" minicode-app/dist/MiniCode.exe --title "MiniCode $TAG – Windows asztali app" --notes-file release-notes.md
+          fi

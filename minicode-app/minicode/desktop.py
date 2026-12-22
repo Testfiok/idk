@@ -562,38 +562,89 @@ def open_app_window(url: str) -> str:
         return "semmi (nyisd meg kézzel a fenti címet)"
 
 
-def run_app(cfg: Config, root: Path, mode: str = "ask", port: int = 0, open_window: bool = True, cfg_file: Path | None = None) -> int:
+def run_app(
+    cfg: Config,
+    root: Path,
+    mode: str = "ask",
+    port: int = 0,
+    open_window: bool = True,
+    cfg_file: Path | None = None,
+    native_window: bool = True,
+) -> int:
+    """Asztali app indítása.
+
+    Ablak típusa (ha open_window):
+      1. natív Windows ablak (pywebview + WebView2) – ez kell a MiniCode.exe-hez,
+      2. ha az nem indult el: Edge/Chrome app-ablak, végül az alapböngésző.
+    open_window=False: csak a helyi szerver fut (a cím kiírva a konzolra).
+    """
+    from . import winapp
     from .config import config_path
 
     root = Path(root).resolve()
     if not root.is_dir():
-        print(f"A munkakönyvtár nem létezik: {root}", file=sys.stderr)
+        winapp.show_error(f"A munkakönyvtár nem létezik: {root}")
         return 2
     if not WEB_DIR.is_dir():
-        print(f"Hiányzik a felület mappája: {WEB_DIR}", file=sys.stderr)
+        winapp.show_error(f"Hiányzik a felület mappája: {WEB_DIR}")
         return 2
     state = AppState(cfg, Path(cfg_file) if cfg_file else config_path(), root, mode)
     try:
         server = MiniCodeServer(("127.0.0.1", int(port or 0)), state)
     except OSError as exc:
-        print(f"Nem tudom elindítani a helyi szervert a {port} porton: {exc}", file=sys.stderr)
+        winapp.show_error(f"Nem tudom elindítani a helyi szervert a {port} porton: {exc}")
         return 2
-    actual_port = server.server_address[1]
-    base = f"http://127.0.0.1:{actual_port}"
-    url = f"{base}/?t={state.token}"
 
+    def _endpoints(srv: MiniCodeServer) -> tuple[str, str, int]:
+        p = srv.server_address[1]
+        b = f"http://127.0.0.1:{p}"
+        return b, f"{b}/?t={state.token}", p
+
+    base, url, actual_port = _endpoints(server)
     print(f"MiniCode {__version__} asztali app", flush=True)
     print(f"  Munkakönyvtár: {root}", flush=True)
     print(f"  Szolgáltató:   {state.selected_provider.display()} ({state.selected_provider.model})", flush=True)
     print(f"  Felület:       {base}/  (a tokent a megnyíló ablak tartalmazza)", flush=True)
-    print("  Leállítás: Ctrl+C vagy az ablak bezárása", flush=True)
+    print("  Leállítás: az ablak bezárása (vagy Ctrl+C a terminálban)", flush=True)
+
+    # 1) Natív Windows ablak (WebView2) – a MiniCode.exe és a pywebview-val telepített gépek útja.
+    if open_window and native_window and winapp.available():
+        print("  Ablak:         natív Windows ablak (WebView2)", flush=True)
+        worker = threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.25}, name="minicode-server", daemon=True
+        )
+        worker.start()
+        ok = winapp.run_native(url)
+        state.cancel_pending()
+        try:
+            server.shutdown()
+            server.server_close()
+        except Exception:
+            pass
+        if ok:
+            return 0
+        # Ha a natív ablak nem indult el (pl. nincs WebView2 futtatókörnyezet), jön a böngészős app-ablak.
+        print("  A natív ablak nem indult el – próba az Edge/Chrome app-ablakkal.", flush=True)
+        server = None
+        for retry_port in (actual_port, 0):
+            try:
+                server = MiniCodeServer(("127.0.0.1", retry_port), state)
+                break
+            except OSError:
+                continue
+        if server is None:
+            winapp.show_error("Nem tudom újraindítani a helyi szervert a böngészős ablakhoz.")
+            return 2
+        base, url, actual_port = _endpoints(server)
+
+    # 2) Edge/Chrome app-ablak (vagy csak a cím kiírása --no-browser esetén).
     if open_window:
         how = open_app_window(url)
-        print(f"  Ablak: {how}", flush=True)
+        print(f"  Ablak:         {how}", flush=True)
     try:
         server.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:
-        print("\nViszlát!")
+        print("\nViszlát!", flush=True)
     finally:
         state.cancel_pending()
         server.server_close()

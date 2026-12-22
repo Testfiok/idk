@@ -5,16 +5,21 @@ Futtatás:
 """
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import json
+import os
 import sys
 import tempfile
 import threading
+import types
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -396,6 +401,67 @@ class DesktopServerTests(unittest.TestCase):
         status, events, _ = chat_stream(port, state.token, "kettő")
         self.assertEqual(events[-1]["final"], "második")
         self.assertEqual([m["role"] for m in srv.requests[1]["body"]["messages"]], ["system", "user"])
+
+
+class WinAppTests(unittest.TestCase):
+    """A Windows .exe (natív ablak) körüli apróságok: mikor használható, belépési pont, ikon, spec."""
+
+    def test_available_needs_windows_and_pywebview(self):
+        from minicode import winapp
+
+        fake = types.ModuleType("webview")
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MINICODE_WINDOW", None)
+            with mock.patch.object(winapp.sys, "platform", "linux"), mock.patch.dict(sys.modules, {"webview": fake}):
+                self.assertFalse(winapp.available(), "nem Windows-on nincs natív ablak")
+            with mock.patch.object(winapp.sys, "platform", "win32"), mock.patch.dict(sys.modules, {"webview": None}):
+                self.assertFalse(winapp.available(), "pywebview nélkül nincs natív ablak")
+            with mock.patch.object(winapp.sys, "platform", "win32"), mock.patch.dict(sys.modules, {"webview": fake}):
+                self.assertTrue(winapp.available())
+                for off in ("browser", "0", "off", "false", "no", "BROWSER"):
+                    os.environ["MINICODE_WINDOW"] = off
+                    self.assertFalse(winapp.available(), off)
+                os.environ["MINICODE_WINDOW"] = "1"
+                self.assertTrue(winapp.available())
+
+    def test_show_error_prints_to_stderr(self):
+        from minicode import winapp
+
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"MINICODE_MSGBOX": "0"}), contextlib.redirect_stderr(buf):
+            winapp.show_error("valami baj van")
+        self.assertIn("MiniCode hiba: valami baj van", buf.getvalue())
+
+    def test_icon_exists_and_is_valid_ico(self):
+        from minicode import winapp
+
+        data = winapp.ICON_PATH.read_bytes()
+        self.assertEqual(data[:4], b"\x00\x00\x01\x00", "ICO fejléc")
+        count = int.from_bytes(data[4:6], "little")
+        self.assertGreaterEqual(count, 4, "több méret az ikonban")
+
+    def test_spec_lists_every_web_asset(self):
+        spec = (ROOT / "MiniCode.spec").read_text(encoding="utf-8")
+        web = ROOT / "minicode" / "web"
+        for name in ("catalog.json", *(f"web/{p.name}" for p in web.iterdir() if p.is_file())):
+            leaf = name.split("/")[-1]
+            self.assertIn(leaf, spec, f"a MiniCode.spec hiányolja: {name}")
+        self.assertIn("console=False", spec, "ablakos .exe, ne villogjon a konzol")
+        self.assertIn("minicode_app.py", spec)
+
+    def test_entry_point_build_args(self):
+        import minicode_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = str(Path(tmp) / "uj-mappa")
+            with mock.patch.dict(os.environ, {"MINICODE_WORKSPACE": work}):
+                args = minicode_app.build_args([])
+                self.assertEqual(args, ["--app", "--root", work])
+                self.assertTrue(Path(work).is_dir(), "argumentum nélkül létrehozza a munkakönyvtárat")
+                self.assertEqual(minicode_app.build_args(["--app", "--root", "X", "--browser-window"]), ["--app", "--root", "X", "--browser-window"])
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MINICODE_WORKSPACE", None)
+            self.assertEqual(minicode_app.default_workspace().name, "MiniCode-workspace")
 
 
 if __name__ == "__main__":

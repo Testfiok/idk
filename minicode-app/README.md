@@ -4,21 +4,26 @@ A MiniCode egy saját használatra szánt kódoló agent (hasonló az OpenCode-h
 ő pedig **fájlokat olvas/ír/szerkeszt, keres és parancsokat futtat** a munkakönyvtáradban – a válaszokat pedig
 az [awesome-free-ai-apis](../repo) repóban összegyűjtött **ingyenes, OpenAI-kompatibilis** szolgáltatóktól kéri.
 
-Két felülete van, ugyanazzal az agenttel:
+Három felülete van, ugyanazzal az agenttel:
 
-- **Asztali app** (`MiniCode.cmd`, vagy `python -m minicode --app`): saját ablak a gépeden, valódi fájlokkal.
+- **Windows alkalmazás** (`MiniCode.exe`, letölthető a [Releases](https://github.com/Testfiok/idk/releases/latest) oldalról):
+  natív ablak (Edge WebView2), **nem kell hozzá Python** – dupla klikk, és indul.
+- **Asztali app forrásból** (`MiniCode.cmd`, vagy `python -m minicode --app`): ugyanaz a felület,
+  natív ablakban, ha telepítve van a `pywebview`, különben Edge/Chrome app-ablakban.
 - **Terminál (REPL)** (`python -m minicode`): parancssori felület.
 
 A repó **mind a 89 szolgáltatóját** ismeri: ebből **82 használható közvetlenül** (OpenAI-kompatibilis API),
 köztük **4 kulcs és regisztráció nélkül** (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway).
 A maradék 7 (nem OpenAI-kompatibilis vagy hiányzó base URL) a listában tájékoztatásul szerepel.
 
-Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs külső függőség.**
+Forrásból futtatva csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs külső függőség.**
+A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív ablakhoz Edge WebView2 motorral).
 
 ## Mit tud
 
-- **Asztali app** helyi szerverrel és app-ablakkal (Edge/Chrome `--app` mód), 3 hasított felülettel:
-  szolgáltató + kulcs, beszélgetés, munkakönyvtár fájljai.
+- **Asztali app** helyi szerverrel, 3 hasított felülettel: szolgáltató + kulcs, beszélgetés, munkakönyvtár fájljai.
+  A `MiniCode.exe` és a `pip install pywebview` után a forrásból indított app is **natív Windows ablakot** nyit
+  (nincs külön böngészőablak, nincs konzol); `pywebview` nélkül vagy `--browser-window` kapcsolóval Edge/Chrome app-ablak nyílik.
 - **Interaktív REPL** (`›` prompt) vagy **egyéni feladat** (`python -m minicode "Írj egy snake játékot"`).
 - **Eszközök:** `list_files`, `read_file`, `write_file`, `edit_file`, `search_files`, `run_command`.
 - **Streamelt válasz**, és a tool-call-ok darabonkénti összefűzése az SSE folyamból.
@@ -30,10 +35,33 @@ Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs
 - **Session mentés:** a beszélgetés a `~/.minicode/sessions/last.json`-ba mentődik, `--continue`-val folytatható.
 - **Kontextus-kezelés:** ha a beszélgetés túl hosszú, a legrégebbi üzenetek kidobódnak (a tool-hívások párban maradnak).
 
-## Gyors indítás – asztali app (Windows)
+## Gyors indítás – Windows alkalmazás (`MiniCode.exe`)
 
-1. Dupla klikk a `MiniCode.cmd`-re (ebben a mappában). Ez elindítja a helyi szervert, és megnyit egy külön
-   app-ablakot (Edge vagy Chrome `--app` módban; ha egyik sincs, az alapböngészőt).
+1. Töltsd le a **`MiniCode.exe`**-t a [Releases](https://github.com/Testfiok/idk/releases/latest) oldalról,
+   és tedd egy mappába (pl. Asztal). **Nem kell hozzá Python**, semmi telepítés.
+2. Dupla klikk. Megnyílik a MiniCode saját ablaka (natív Windows ablak, Edge WebView2 motorral).
+   A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
+   Másikat így adhatsz meg: `MiniCode.exe --app --root D:\projektek\sajat`.
+3. A bal oldalon válassz szolgáltatót és modellt. Ha van ingyenes API-kulcsod, írd be a „API-kulcs” mezőbe,
+   és nyomj a „Mentés” gombra. Ha még nincs: válaszd a **kulcs nélkül használható** szolgáltatók egyikét
+   (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway) – ezek regisztráció nélkül is működnek.
+4. Írd be a feladatot a középső mezőbe (Enter: küldés). Az agent „Kérdés” módban minden írás és parancs előtt
+   engedélyt kér egy kártyán (Engedélyez / Mindig ezt a fajtát / Elutasít).
+
+Jó tudni az exe-ről:
+
+- Kell hozzá a **Microsoft Edge WebView2 futtatókörnyezet** – Windows 11-en és a frissített Windows 10-en
+  alapból ott van. Ha mégsem indulna el a natív ablak, a MiniCode automatikusan Edge/Chrome app-ablakkal próbálkozik.
+- Az exe **nincs kódaláírva** (az ehhez való tanúsítvány fizetős), ezért az első indításkor a Windows SmartScreen
+  „Windows protected your PC” figyelmeztetést mutathat: *More info → Run anyway*.
+- Az API-kulcsok a gépeden, a `%USERPROFILE%\.minicode\config.json` fájlban tárolódnak; a felület soha nem kapja vissza őket.
+- `MiniCode.exe --help` kiírja az összes kapcsolót; argumentum nélkül mindig az asztali app indul.
+
+## Gyors indítás – asztali app forrásból (Windows)
+
+1. Dupla klikk a `MiniCode.cmd`-re (ebben a mappában) – ez a `python -m minicode --app` parancsot indítja.
+   Natív ablakhoz telepítsd a `pywebview`-t (`pip install pywebview`); enélkül külön app-ablak nyílik
+   (Edge vagy Chrome `--app` módban; ha egyik sincs, az alapböngésző).
 2. A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
    Másikat így adhatsz meg: `MiniCode.cmd --root D:\projektek\sajat`.
 3. A bal oldalon válassz szolgáltatót és modellt. Ha van ingyenes API-kulcsod, írd be a „API-kulcs” mezőbe,
@@ -45,7 +73,7 @@ Csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs
 Parancssorból bármely rendszeren ugyanez:
 
 ```powershell
-python -m minicode --app [--root MAPPA] [--port 8787] [--no-browser]
+python -m minicode --app [--root MAPPA] [--port 8787] [--no-browser] [--browser-window]
 ```
 
 Hogyan működik az asztali app:
@@ -55,7 +83,41 @@ Hogyan működik az asztali app:
 - A kulcs a saját gépeden, a `~/.minicode/config.json` fájlban tárolódik (csak te olvashatod); a felület soha nem kapja vissza.
 - A jobb oldali panel a munkakönyvtárat mutatja; kattintásra a fájl tartalma is megnyílik (max. 512 KB).
 - Az agent válasza streamelve jelenik meg, a tool-hívások és az engedélykérések külön kártyán/soron látszanak.
-- Leállítás: zárd be az app ablakát, majd a konzolablakban Ctrl+C (vagy zárd be a konzolablakot is).
+- Leállítás: zárd be az ablakot. A `MiniCode.exe`-nél ezzel azonnal, tisztán kilép; a `MiniCode.cmd`-nél
+  a konzolablakban Ctrl+C (vagy zárd be a konzolablakot is).
+
+### A `MiniCode.exe` fordítása
+
+A kész exe a GitHub Releases oldalon van; a build a [`.github/workflows/windows-app.yml`](../.github/workflows/windows-app.yml)
+workflow-val történik: `app-v*` tag pusholásakor (pl. `git tag app-v0.1.0 && git push origin app-v0.1.0`)
+Windows runneren lefuttatja a teszteket, fordít, és a `MiniCode.exe`-t a Release-hez csatolja. Kézzel is indítható
+(Actions → windows-app → Run workflow), ilyenkor csak artifactként tölti fel.
+
+Helyi build (Windows, Python 3.10+):
+
+```powershell
+cd minicode-app
+python -m pip install pyinstaller pywebview
+python -m PyInstaller MiniCode.spec --noconfirm
+# eredmény: dist\MiniCode.exe (kb. 13 MB, egy fájl)
+```
+
+- A `MiniCode.spec` egyablakos (onefile), ablakos (`console=False`) exe-t készít, a `minicode/web/*` felületet,
+  a `catalog.json`-t és az ikont (`web/icon.ico`) beépíti, a `tkinter`/`unittest` modulokat kihagyja.
+- A `pyinstaller` és a `pywebview` **csak fordításhoz kell**; a forrásból futtatott app továbbra sem függ tőlük
+  (a `pywebview` opcionális: ha van, natív ablak nyílik, ha nincs, Edge/Chrome app-ablak).
+- A `tests/winapp_e2e.cjs` (a workspace gyökerében, nem a repóban) a kész exe-t indítja el, WebView2 távoli
+  hibakereséssel (CDP) végigjátssza a felületet egy hamis LLM-mel, és ellenőrzi a natív ablakot és a tiszta kilépést.
+
+Környezeti változók a natív ablakhoz:
+
+| Változó | Hatás |
+|---|---|
+| `MINICODE_WINDOW=browser` | a natív ablak kihagyása (Edge/Chrome app-ablak) |
+| `MINICODE_WORKSPACE=<mappa>` | az exe alapértelmezett munkakönyvtára argumentum nélküli indításkor |
+| `MINICODE_WEBVIEW_DEBUG_PORT=<port>` | a WebView2 távoli hibakeresése (CDP) – csak tesztekhez |
+| `MINICODE_MSGBOX=1` | hibaüzenet natív MessageBoxban is (ablakos exe-nél ez az alap) |
+| `MINICODE_CONFIG=<fájl>` | másik config fájl (alap: `~/.minicode/config.json`) |
 
 ## Gyors indítás – terminál
 
@@ -116,9 +178,10 @@ python -m minicode -y "..."                     # engedélykérdezés nélkül (
 
 | Kapcsoló | Jelentés |
 |---|---|
-| `--app` | Asztali app indítása (helyi szerver + app-ablak) |
+| `--app` | Asztali app indítása (helyi szerver + natív Windows ablak, vagy app-ablak) |
 | `--port <N>` | Az asztali app portja (alap: automatikus, szabad port) |
-| `--no-browser` | Az asztali app ne nyisson ablakot magától |
+| `--no-browser` | Az asztali app ne nyisson ablakot (csak a helyi szerver indul, a cím a konzolra kerül) |
+| `--browser-window` | Az asztali app Edge/Chrome app-ablakát használja a natív Windows ablak helyett |
 | `--config <fájl>` | Másik config fájl (alap: `~/.minicode/config.json`, vagy `MINICODE_CONFIG`) |
 | `--provider <név>` | Ezzel a szolgáltatóval kezdjen (`groq`, `google-ai-studio`, `openrouter`, `z-ai`, `nvidia-nim`, `ovh-ai-endpoints`; a többi név: `--providers`) |
 | `--model <id>` | A kiválasztott szolgáltató modelljének felülírása |
@@ -152,22 +215,25 @@ python -m minicode -y "..."                     # engedélykérdezés nélkül (
 ## Felépítés
 
 ```
-MiniCode.cmd    Windows indító (dupla klikk): python -m minicode --app a saját munkakönyvtárral
+MiniCode.cmd      Windows indító (dupla klikk): python -m minicode --app a saját munkakönyvtárral
+minicode_app.py   a MiniCode.exe belépési pontja: argumentum nélkül asztali app a %USERPROFILE%\MiniCode-workspace mappával
+MiniCode.spec     PyInstaller-leírás a MiniCode.exe-hez (egy fájl, ablakos, beépített ikon és felület)
 minicode/
-  __main__.py   python -m minicode belépési pont
-  cli.py        argumentumok, REPL, session mentés/betöltés, /parancsok
-  desktop.py    asztali app: helyi HTTP-szerver (127.0.0.1, token), SSE chat, engedélykérés, fájlpanel API
-  web/          az asztali app felülete (index.html, app.css, app.js) – tiszta HTML/CSS/JS, külső függőség nélkül
-  catalog.json  a 89 szolgáltató adatai (az awesome-free-ai-apis data/*.json fájljaiból generálva)
-  agent.py      agent ciklus (LLM -> tool call -> tool eredmény -> ismét), system prompt, kontextus-trimmelés
-  llm.py        OpenAI-kompatibilis kliens: SSE stream, tool-call összefűzés, failover
-  tools.py      eszközök + JSON sémák, útvonal- és engedélyellenőrzés
-  config.py     katalógusból épülő presetek, config betöltés/mentés, régi configok bővítése
-  ui.py         színek, streamelt kiírás, állapotsor, engedélykérés
+  __main__.py     python -m minicode belépési pont
+  cli.py          argumentumok, REPL, session mentés/betöltés, /parancsok
+  desktop.py      asztali app: helyi HTTP-szerver (127.0.0.1, token), SSE chat, engedélykérés, fájlpanel API, ablakindítás
+  winapp.py       natív Windows ablak (pywebview + Edge WebView2) az exe-hez és a pywebview-s forrásból indításhoz
+  web/            az asztali app felülete (index.html, app.css, app.js) + az alkalmazás ikonja (icon.ico) – tiszta HTML/CSS/JS
+  catalog.json    a 89 szolgáltató adatai (az awesome-free-ai-apis data/*.json fájljaiból generálva)
+  agent.py        agent ciklus (LLM -> tool call -> tool eredmény -> ismét), system prompt, kontextus-trimmelés
+  llm.py          OpenAI-kompatibilis kliens: SSE stream, tool-call összefűzés, failover
+  tools.py        eszközök + JSON sémák, útvonal- és engedélyellenőrzés
+  config.py       katalógusból épülő presetek, config betöltés/mentés, régi configok bővítése
+  ui.py           színek, streamelt kiírás, állapotsor, engedélykérés
 tests/
   mock_server.py   hamis OpenAI-kompatibilis szerver (scriptelt válaszok, 429/500 szimuláció)
   test_agent.py    22 teszt (agent, LLM kliens, toolok, CLI)
-  test_desktop.py  12 teszt (katalógus, helyi szerver: token, kulcs, fájlok, SSE chat, engedélykérés)
+  test_desktop.py  17 teszt (katalógus, helyi szerver: token, kulcs, fájlok, SSE chat, engedélykérés; Windows exe: ikon, spec, belépési pont)
 ```
 
 A `catalog.json` és a weboldal `assets/catalog.js` fájlja ugyanabból a generátorból készül
@@ -222,9 +288,18 @@ Asztali app: katalógus (89 szolgáltató, 82 használható, 4 kulcs nélküli),
 token nélküli kérés elutasítása (401), kulcs mentése/törlése a configba (a válaszban soha nem jelenik meg a kulcs),
 szolgáltató/modell/mód váltás, fájllista és fájlolvasás (`..` és abszolút útvonal elutasítva), SSE chat tool-hívással,
 engedélykérés elfogadása és elutasítása, kulcs nélküli szolgáltató hívása, beszélgetés törlése.
+Windows exe körüli részek: mikor használható a natív ablak (`MINICODE_WINDOW=browser`, nem Windows, nincs pywebview),
+hibaüzenet a stderr-re, érvényes ICO ikon, a `MiniCode.spec` minden felület-fájlt felsorol, az argumentum nélküli
+indítás a munkakönyvtárral és `--app`-pal megy.
 
 ## Ismert korlátok
 
+- A **`MiniCode.exe` nincs kódaláírva**, ezért az első indításkor a SmartScreen figyelmeztethet (More info → Run anyway).
+  A natív ablakhoz Edge WebView2 futtatókörnyezet kell (Windows 11-en és a frissített Windows 10-en alapból van);
+  ha nincs, az app Edge/Chrome app-ablakkal próbálkozik.
+- Az exe a fejlesztőgépen, WebView2 alatt, hamis LLM-mel lett végigtesztelve (indítás, ablak, 82 szolgáltató, chat,
+  engedélykérés elfogadás/elutasítás, valódi fájl a lemezen, fájlnézet, tiszta kilépés az ablak bezárásakor).
+  **Tiszta gépen (Python és WebView2 nélkül) nincs tesztelve**, és valódi szolgáltatóval sem.
 - **Valódi szolgáltatón még nincs tesztelve** – a fejlesztőgépen nem volt beállítva egyetlen API-kulcs sem, ezért
   minden teszt a mock szerverrel futott. Az első valódi hívásnál érdemes figyelni a szolgáltató válaszát
   (pl. ha egy modell nem támogatja a tool-call-t, a failover a következőre lép).
