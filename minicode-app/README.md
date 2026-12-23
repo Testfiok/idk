@@ -24,6 +24,10 @@ A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív a
 - **Asztali app** helyi szerverrel, 3 hasított felülettel: szolgáltató + kulcs, beszélgetés, munkakönyvtár fájljai.
   A `MiniCode.exe` és a `pip install pywebview` után a forrásból indított app is **natív Windows ablakot** nyit
   (nincs külön böngészőablak, nincs konzol); `pywebview` nélkül vagy `--browser-window` kapcsolóval Edge/Chrome app-ablak nyílik.
+- **Munkakönyvtár-választó:** az asztali appban a felső sáv *📁 Mappa választása…* (vagy a jobb panel *📁 Mappa*)
+  gombja natív mappaválasztó dialógust nyit; kézzel is beírhatod az útvonalat. Az agent onnantól az új mappában
+  dolgozik (az eszközök, a fájlpanel és a rendszerprompt is átáll), és a választás a configba mentődik (`last_root`),
+  így a következő indításkor is azt nyitja meg.
 - **Interaktív REPL** (`›` prompt) vagy **egyéni feladat** (`python -m minicode "Írj egy snake játékot"`).
 - **Eszközök:** `list_files`, `read_file`, `write_file`, `edit_file`, `search_files`, `run_command`.
 - **Streamelt válasz**, és a tool-call-ok darabonkénti összefűzése az SSE folyamból.
@@ -40,8 +44,10 @@ A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív a
 1. Töltsd le a **`MiniCode.exe`**-t a [Releases](https://github.com/Testfiok/idk/releases/latest) oldalról,
    és tedd egy mappába (pl. Asztal). **Nem kell hozzá Python**, semmi telepítés.
 2. Dupla klikk. Megnyílik a MiniCode saját ablaka (natív Windows ablak, Edge WebView2 motorral).
-   A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
-   Másikat így adhatsz meg: `MiniCode.exe --app --root D:\projektek\sajat`.
+   A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs); utána mindig azt nyitja meg,
+   amelyiket legutóbb választottál. Indulás közben bármikor válthatsz: felső sáv **📁 Mappa választása…** gomb
+   (natív mappaválasztó), jobb panel **📁 Mappa**, vagy a *„Másik mappa megadása útvonallal”* mező.
+   Parancssorból: `MiniCode.exe --app --root D:\projektek\sajat`.
 3. A bal oldalon válassz szolgáltatót és modellt. Ha van ingyenes API-kulcsod, írd be a „API-kulcs” mezőbe,
    és nyomj a „Mentés” gombra. Ha még nincs: válaszd a **kulcs nélkül használható** szolgáltatók egyikét
    (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway) – ezek regisztráció nélkül is működnek.
@@ -119,6 +125,9 @@ Hogyan működik az asztali app:
   (a megnyíló ablak URL-jében van), így más weboldalak nem tudják használni.
 - A kulcs a saját gépeden, a `~/.minicode/config.json` fájlban tárolódik (csak te olvashatod); a felület soha nem kapja vissza.
 - A jobb oldali panel a munkakönyvtárat mutatja; kattintásra a fájl tartalma is megnyílik (max. 512 KB).
+- Munkakönyvtár váltása: `POST /api/pick-folder` (natív dialógus; pywebview ablak → PowerShell `FolderBrowserDialog` → tkinter
+  sorrendben) vagy `POST /api/root` `{"path": "..."}`. Amíg az agent dolgozik, a váltás el van utasítva; hibás vagy
+  megszakított választás esetén a munkakönyvtár és a config nem változik. A sikeres váltás elmenti a `last_root`-ot.
 - Az agent válasza streamelve jelenik meg, a tool-hívások és az engedélykérések külön kártyán/soron látszanak.
 - Leállítás: zárd be az ablakot. A `MiniCode.exe`-nél ezzel azonnal, tisztán kilép; a `MiniCode.cmd`-nél
   a konzolablakban Ctrl+C (vagy zárd be a konzolablakot is).
@@ -126,7 +135,7 @@ Hogyan működik az asztali app:
 ### A `MiniCode.exe` fordítása
 
 A kész exe a GitHub Releases oldalon van; a build a [`.github/workflows/windows-app.yml`](../.github/workflows/windows-app.yml)
-workflow-val történik: `app-v*` tag pusholásakor (pl. `git tag app-v0.1.0 && git push origin app-v0.1.0`)
+workflow-val történik: `app-v*` tag pusholásakor (pl. `git tag app-v0.2.0 && git push origin app-v0.2.0`)
 Windows runneren lefuttatja a teszteket, fordít, és a `MiniCode.exe`-t a Release-hez csatolja. Kézzel is indítható
 (Actions → windows-app → Run workflow), ilyenkor csak artifactként tölti fel.
 
@@ -329,10 +338,13 @@ ask mód (tagadás, „mindig”), kontextus-trimmelés, CLI one-shot, hibás ku
 Asztali app: katalógus (89 szolgáltató, 82 használható, 4 kulcs nélküli), régi config automatikus bővítése,
 token nélküli kérés elutasítása (401), kulcs mentése/törlése a configba (a válaszban soha nem jelenik meg a kulcs),
 szolgáltató/modell/mód váltás, fájllista és fájlolvasás (`..` és abszolút útvonal elutasítva), SSE chat tool-hívással,
-engedélykérés elfogadása és elutasítása, kulcs nélküli szolgáltató hívása, beszélgetés törlése.
+engedélykérés elfogadása és elutasítása, kulcs nélküli szolgáltató hívása, beszélgetés törlése,
+munkakönyvtár váltása (`/api/root`, `/api/pick-folder`, `last_root` mentése, hibás/megszakított választás,
+váltás tiltása munka közben, a kapcsolat nem keveredik el hibás kérés után sem).
 Windows exe körüli részek: mikor használható a natív ablak (`MINICODE_WINDOW=browser`, nem Windows, nincs pywebview),
 hibaüzenet a stderr-re, érvényes ICO ikon, a `MiniCode.spec` minden felület-fájlt felsorol, az argumentum nélküli
-indítás a munkakönyvtárral és `--app`-pal megy.
+indítás a munkakönyvtárral és `--app`-pal megy, a mentett `last_root`-ot használja, a natív mappaválasztó
+a pywebview dialógusát részesíti előnyben, és van PowerShell-tartalék (`FolderBrowserDialog`).
 
 ## Ismert korlátok
 

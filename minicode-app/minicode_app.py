@@ -26,9 +26,22 @@ def _fix_streams() -> None:
 
 
 def default_workspace() -> Path:
+    """A munkakönyvtár argumentum nélküli indításkor: MINICODE_WORKSPACE, különben a legutóbb
+    választott mappa (a config `last_root` mezője), végül a `%USERPROFILE%\\MiniCode-workspace`."""
     override = os.environ.get("MINICODE_WORKSPACE", "").strip()
     if override:
         return Path(override).expanduser()
+    try:
+        from minicode.config import load_config
+
+        cfg, _ = load_config()
+        last = (getattr(cfg, "last_root", "") or "").strip()
+        if last:
+            candidate = Path(last).expanduser()
+            if candidate.is_dir():
+                return candidate
+    except Exception:
+        pass
     return Path.home() / "MiniCode-workspace"
 
 

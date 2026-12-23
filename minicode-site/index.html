@@ -68,7 +68,7 @@
           <span class="terminal-title">minicode — C:\projektek\demo</span>
         </div>
 <pre class="terminal-body"><span class="c-dim">$</span> python -m minicode
-<span class="c-ok">•</span> MiniCode 0.1.0 – munkakönyvtár: C:\projektek\demo
+<span class="c-ok">•</span> MiniCode 0.2.0 – munkakönyvtár: C:\projektek\demo
   Szolgáltatók (failover): Groq (openai/gpt-oss-120b)
   Engedélyezés: ask · Kilépés: /exit · Súgó: /help
 
@@ -127,7 +127,7 @@
         <article class="card feature">
           <div class="ico" aria-hidden="true">🖥</div>
           <h3>Windows app saját ablakban</h3>
-          <p><code>MiniCode.exe</code>: natív Windows ablak (Edge WebView2), <strong>Python nélkül</strong>, dupla klikkre. Forrásból: <code>MiniCode.cmd</code> vagy <code>python -m minicode --app</code>. Helyi szerver, valódi fájlok a gépeden, engedélykártyák minden íráshoz és parancshoz.</p>
+          <p><code>MiniCode.exe</code>: natív Windows ablak (Edge WebView2), <strong>Python nélkül</strong>, dupla klikkre. Forrásból: <code>MiniCode.cmd</code> vagy <code>python -m minicode --app</code>. Helyi szerver, valódi fájlok a gépeden, engedélykártyák minden íráshoz és parancshoz. A munkamappát az appban bármikor átválthatod (<em>📁 Mappa választása…</em>) – a választást megjegyzi.</p>
         </article>
         <article class="card feature">
           <div class="ico" aria-hidden="true">🔌</div>
@@ -334,7 +334,9 @@
             <h3>Töltsd le és indítsd el</h3>
             <p><strong>Windows app (nem kell Python):</strong> töltsd le a <code>MiniCode.exe</code>-t, tedd egy mappába (pl. Asztal), és dupla klikkel indítsd.
               Natív Windows ablakban nyílik meg: bal oldalon szolgáltató és kulcs, középen a beszélgetés, jobb oldalon a munkakönyvtárad fájljai.
-              A munkakönyvtár alapból <code>%USERPROFILE%\MiniCode-workspace</code> (másikat így adhatsz meg: <code>MiniCode.exe --app --root D:\projektek\sajatom</code>).
+              A munkakönyvtár alapból <code>%USERPROFILE%\MiniCode-workspace</code>, utána mindig azt nyitja meg, amelyiket legutóbb választottál.
+              <strong>Másik mappa:</strong> az appban a felső sáv <em>📁 Mappa választása…</em> gombja natív mappaválasztó dialógust nyit (a jobb panelen is van <em>📁 Mappa</em>, vagy kézzel beírhatod az útvonalat);
+              az agent onnantól ott dolgozik, és a fájlpanel is átáll. Parancssorból: <code>MiniCode.exe --app --root D:\projektek\sajatom</code>.
               A natív ablakhoz Edge WebView2 futtatókörnyezet kell (Windows 11-en és a frissített Windows 10-en alapból ott van).</p>
             <div class="hero-actions" style="margin:2px 0 10px">
               <a class="btn btn-primary" href="https://github.com/Testfiok/idk/releases/latest" target="_blank" rel="noopener">MiniCode.exe letöltése</a>
@@ -398,7 +400,7 @@ python -m minicode</code></pre>
               <pre><code>python -m minicode --provider google-ai-studio "…"</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>
             </div>
-            <p><strong>Tesztelés kulcs nélkül</strong> – mind a 39 teszt hamis szerverrel fut:</p>
+            <p><strong>Tesztelés kulcs nélkül</strong> – mind a 46 teszt hamis szerverrel fut:</p>
             <div class="code-block">
               <pre><code>python -m unittest discover -s tests -v</code></pre>
               <button class="copy-btn" type="button" data-copy>Másolás</button>

@@ -7,6 +7,7 @@
 
   const el = {
     warning: $("#token-warning"), version: $("#version"), rootPath: $("#root-path"),
+    pickFolder: $("#pick-folder"), filesPick: $("#files-pick"), rootInput: $("#root-input"), rootApply: $("#root-apply"),
     modeSeg: $("#mode-seg"), newChat: $("#new-chat"),
     provider: $("#provider"), providerCount: $("#provider-count"), model: $("#model"), modelList: $("#model-list"),
     modelCount: $("#model-count"), providerInfo: $("#provider-info"), keyState: $("#key-state"),
@@ -18,7 +19,7 @@
     toast: $("#toast"),
   };
 
-  const state = { snap: null, busy: false, mode: "ask", dir: ".", chatStarted: false };
+  const state = { snap: null, busy: false, picking: false, mode: "ask", dir: ".", root: "", chatStarted: false };
 
   /* ---------- segédek ---------- */
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -145,6 +146,8 @@
   function applySnapshot(snap) {
     state.snap = snap;
     state.mode = snap.mode;
+    const rootChanged = !!state.root && state.root !== snap.root;
+    state.root = snap.root;
     el.rootPath.textContent = snap.root;
     el.rootPath.title = snap.root;
     el.version.textContent = "v" + snap.version;
@@ -159,6 +162,58 @@
       }
       syncProviderUI(false);
     }
+    if (rootChanged) {
+      // új munkakönyvtár: a fájlpanel és a fájlnézet az új mappára áll át
+      state.dir = ".";
+      el.fileView.hidden = true;
+      el.fileViewName.textContent = "";
+      el.fileViewContent.textContent = "";
+      loadDir(".");
+      noteInChat("📁 Munkakönyvtár: " + snap.root);
+    }
+  }
+
+  function noteInChat(text) {
+    const d = document.createElement("div");
+    d.className = "ev ev-say";
+    d.textContent = text;
+    el.chatLog.append(d);
+    scrollBottom();
+  }
+
+  /* ---------- munkakönyvtár választása ---------- */
+  async function pickFolder() {
+    if (state.busy || state.picking) return;
+    state.picking = true;
+    updateBusyUI();
+    try {
+      const res = await api("/api/pick-folder", { method: "POST", body: "{}" });
+      if (res && res.ok) {
+        applySnapshot(res); // a root változásakor ez frissíti a fájlpanelt és beírja a chatbe
+        toast("Munkakönyvtár: " + res.root);
+      } else if (res && res.cancelled) {
+        toast("Nem változott a munkakönyvtár.");
+      } else {
+        toast((res && res.error) || "Nem sikerült a mappaválasztás.", true);
+      }
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      state.picking = false;
+      updateBusyUI();
+    }
+  }
+
+  async function applyRootFromInput() {
+    const path = el.rootInput.value.trim();
+    if (!path) { toast("Írd be a mappa útvonalát.", true); return; }
+    if (state.busy) { toast("Előbb várd meg az aktuális választ.", true); return; }
+    try {
+      const res = await api("/api/root", { method: "POST", body: JSON.stringify({ path }) });
+      applySnapshot(res);
+      el.rootInput.value = "";
+      toast("Munkakönyvtár: " + res.root);
+    } catch (e) { toast(e.message, true); }
   }
 
   async function selectCurrent() {
@@ -203,6 +258,10 @@
   function updateBusyUI() {
     el.sendBtn.disabled = state.busy;
     el.sendBtn.textContent = state.busy ? "Dolgozik…" : "Küldés";
+    const picking = state.busy || state.picking;
+    el.pickFolder.disabled = picking;
+    el.filesPick.disabled = picking;
+    el.pickFolder.textContent = state.picking ? "Választás…" : "📁 Mappa választása…";
   }
 
   function addWelcome() {
@@ -212,6 +271,7 @@
     div.innerHTML = `<h1>Szia! Ez a MiniCode asztali app.</h1>
       <p>Az agent a jobb oldalon látható munkakönyvtárban dolgozik, valódi fájlokkal. Kérhetsz tőle kódot, szerkesztést, keresést, parancsfuttatást.</p>
       <ul>
+        <li><strong>Munkakönyvtár:</strong> a felső sávban a <em>📁 Mappa választása…</em> gombbal (vagy a jobb oldali panelen, illetve útvonal beírásával) bármikor másik mappára válthatsz – az agent onnantól ott dolgozik, és a következő indításkor is azt nyitja meg.</li>
         <li>Válassz szolgáltatót és modellt bal oldalon (82 ingyenes API), vagy kezdd a kulcs nélkül használhatóval.</li>
         <li><strong>Kérdés</strong> módban minden írás és parancs előtt engedélyt kér – ez az alapértelmezett.</li>
         <li>Példa: „Nézd meg a fájlokat, és írj egy README-t a projekthez.”</li>
@@ -476,6 +536,10 @@
     });
     el.filesRefresh.addEventListener("click", refreshFiles);
     el.fileViewClose.addEventListener("click", () => { el.fileView.hidden = true; });
+    el.pickFolder.addEventListener("click", pickFolder);
+    el.filesPick.addEventListener("click", pickFolder);
+    el.rootApply.addEventListener("click", applyRootFromInput);
+    el.rootInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyRootFromInput(); } });
   }
 
   async function init() {

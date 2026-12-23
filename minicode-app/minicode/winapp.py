@@ -14,8 +14,12 @@ Környezeti változók:
 """
 from __future__ import annotations
 
+import base64
 import os
+import secrets
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ICON_PATH = Path(__file__).with_name("web") / "icon.ico"
@@ -23,6 +27,10 @@ TITLE = "MiniCode"
 BACKGROUND = "#14110f"
 WINDOW_SIZE = (1280, 840)
 MIN_SIZE = (940, 600)
+PICK_TITLE = "Válaszd ki a munkakönyvtárat, ahol a MiniCode dolgozzon"
+
+# A futó natív ablak (a run_native állítja be) – a mappaválasztó dialógushoz kell.
+_window = None
 
 
 def available() -> bool:
@@ -78,8 +86,9 @@ def run_native(url: str) -> bool:
     except Exception:
         pass
 
+    global _window
     try:
-        webview.create_window(
+        _window = webview.create_window(
             TITLE,
             url,
             width=WINDOW_SIZE[0],
@@ -97,4 +106,114 @@ def run_native(url: str) -> bool:
     except Exception as exc:
         show_error(f"A natív ablak nem indult el ({type(exc).__name__}: {exc}).")
         return False
+    finally:
+        _window = None
     return True
+
+
+# ---------------------------------------------------------------------------
+# Mappaválasztó dialógus
+# ---------------------------------------------------------------------------
+def _ps_folder_script() -> str:
+    """PowerShell-szkript: modern mappaválasztó (FolderBrowserDialog), a kiválasztott útvonalat fájlba írja."""
+    return (
+        "$ErrorActionPreference = 'Stop'\n"
+        "Add-Type -AssemblyName System.Windows.Forms\n"
+        "$owner = New-Object System.Windows.Forms.Form\n"
+        "$owner.TopMost = $true; $owner.ShowInTaskbar = $false; $owner.FormBorderStyle = 'None'\n"
+        "$owner.Opacity = 0; $owner.Size = New-Object System.Drawing.Size(1, 1)\n"
+        "$owner.StartPosition = 'Manual'; $owner.Location = New-Object System.Drawing.Point(-2000, -2000)\n"
+        "$owner.Show()\n"
+        "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog\n"
+        "$dlg.Description = $env:MINICODE_PICK_TITLE\n"
+        "$dlg.ShowNewFolderButton = $true\n"
+        "$init = $env:MINICODE_PICK_INITIAL\n"
+        "if ($init -and (Test-Path -LiteralPath $init -PathType Container)) { $dlg.SelectedPath = $init }\n"
+        "if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {\n"
+        "  [IO.File]::WriteAllText($env:MINICODE_PICK_OUT, $dlg.SelectedPath, (New-Object System.Text.UTF8Encoding($false)))\n"
+        "}\n"
+        "$owner.Dispose()\n"
+    )
+
+
+def powershell_pick_folder(initial_dir: str = "") -> tuple[bool, str | None]:
+    """Mappaválasztó a Windows beépített PowerShelljével (böngészős app-ablakhoz és tartalékként).
+
+    Visszaad: (sikerült-e megnyitni, kiválasztott útvonal vagy None ha megszakította).
+    """
+    if sys.platform != "win32":
+        return False, None
+    out = Path(tempfile.gettempdir()) / f"minicode-pick-{secrets.token_hex(6)}.txt"
+    env = dict(os.environ)
+    env["MINICODE_PICK_INITIAL"] = str(initial_dir or "")
+    env["MINICODE_PICK_OUT"] = str(out)
+    env["MINICODE_PICK_TITLE"] = PICK_TITLE
+    encoded = base64.b64encode(_ps_folder_script().encode("utf-16-le")).decode("ascii")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+            env=env,
+            creationflags=flags,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=1800,
+        )
+    except (OSError, subprocess.SubprocessError):
+        out.unlink(missing_ok=True)
+        return False, None
+    try:
+        if result.returncode != 0:
+            return False, None
+        chosen = out.read_text(encoding="utf-8", errors="replace").strip() if out.is_file() else ""
+        return True, (chosen or None)
+    except OSError:
+        return False, None
+    finally:
+        out.unlink(missing_ok=True)
+
+
+def _tk_pick_folder(initial_dir: str = "") -> tuple[bool, str | None]:
+    """Tartalék mappaválasztó tkinterrel (nem Windows-on, illetve ha elérhető)."""
+    try:
+        import tkinter
+        from tkinter import filedialog
+    except Exception:
+        return False, None
+    try:
+        root = tkinter.Tk()
+        root.withdraw()
+        try:
+            root.attributes("-topmost", True)
+        except Exception:
+            pass
+        path = filedialog.askdirectory(initialdir=str(initial_dir or "") or None, title=PICK_TITLE)
+        root.destroy()
+        return True, (str(path) if path else None)
+    except Exception:
+        return False, None
+
+
+def pick_folder(initial_dir: str = "") -> tuple[bool, str | None]:
+    """Natív mappaválasztó ablak megnyitása.
+
+    Sorrend: a futó natív ablak (pywebview) saját dialógusa → PowerShell (Windows) → tkinter.
+    Visszaad: (sikerült-e megnyitni, a kiválasztott mappa vagy None, ha a felhasználó megszakította).
+    """
+    win = _window
+    if win is not None:
+        try:
+            import webview
+
+            kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or getattr(webview, "FOLDER_DIALOG", None)
+            result = win.create_file_dialog(kind, directory=str(initial_dir or ""))
+            if isinstance(result, (list, tuple)):
+                result = result[0] if result else None
+            return True, (str(result) if result else None)
+        except Exception:
+            pass
+    if sys.platform == "win32":
+        ok, path = powershell_pick_folder(initial_dir)
+        if ok:
+            return True, path
+    return _tk_pick_folder(initial_dir)

@@ -16,7 +16,10 @@
 
   <header class="topbar">
     <div class="brand"><span class="logo">›_</span><strong>MiniCode</strong><span id="version" class="muted small"></span></div>
-    <div id="root-path" class="root-path" title="Munkakönyvtár"></div>
+    <div class="root-box">
+      <span id="root-path" class="root-path" title="Munkakönyvtár"></span>
+      <button id="pick-folder" type="button" class="btn small" title="Másik mappa választása – az agent ezután ott dolgozik">📁 Mappa választása…</button>
+    </div>
     <div class="top-actions">
       <div class="seg" id="mode-seg" role="group" aria-label="Engedélyezési mód">
         <button type="button" data-mode="ask" title="Minden írás és parancs előtt kérdez">Kérdés</button>
@@ -76,8 +79,18 @@
     <aside class="panel files" aria-label="Munkakönyvtár">
       <div class="files-head">
         <h2>Munkakönyvtár</h2>
-        <button id="files-refresh" type="button" class="btn ghost small" title="Frissítés">⟳</button>
+        <div class="files-actions">
+          <button id="files-pick" type="button" class="btn ghost small" title="Másik mappa választása">📁 Mappa</button>
+          <button id="files-refresh" type="button" class="btn ghost small" title="Frissítés">⟳</button>
+        </div>
       </div>
+      <details class="root-manual">
+        <summary>Másik mappa megadása útvonallal</summary>
+        <div class="key-row">
+          <input id="root-input" type="text" placeholder="pl. D:\projektek\sajatom" autocomplete="off" spellcheck="false">
+          <button id="root-apply" type="button" class="btn small">Váltás</button>
+        </div>
+      </details>
       <div id="files-path" class="crumbs"></div>
       <div id="files-list" class="files-list"></div>
       <div id="file-view" class="file-view" hidden>

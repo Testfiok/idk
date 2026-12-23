@@ -24,8 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import __version__
-from .agent import Agent
+from . import __version__, winapp
+from .agent import Agent, build_system_prompt
 from .config import APPROVAL_MODES, Config, Provider, load_catalog, save_config
 from .llm import LLMError
 from .tools import IGNORED_DIRS, TOOLS, ToolBox
@@ -235,6 +235,51 @@ class AppState:
         self.toolbox.mode = mode
         return True
 
+    # -- munkakönyvtár --------------------------------------------------------
+    def set_root(self, path: Any) -> tuple[bool, str]:
+        """Munkakönyvtár váltása futás közben (a felületről). A választást megjegyzi a configba."""
+        if self.chat_lock.locked():
+            return False, "Az agent éppen dolgozik – várd meg, míg befejezi, vagy nyomj az „Új beszélgetés” gombra."
+        if not isinstance(path, str) or not path.strip():
+            return False, "Adj meg egy mappa útvonalat."
+        raw = os.path.expandvars(path.strip().strip('"').strip("'"))
+        try:
+            target = Path(raw).expanduser().resolve()
+        except (OSError, RuntimeError):
+            return False, "Érvénytelen útvonal."
+        if not target.is_dir():
+            return False, f"A mappa nem létezik: {target}"
+        self.root = target
+        self.toolbox.root = target
+        # az agent rendszerüzenete (a beszélgetés első eleme) is az új mappát írja le
+        self.agent.system_message["content"] = build_system_prompt(str(target))
+        self.cfg.last_root = str(target)
+        try:
+            save_config(self.cfg, self.cfg_file)
+        except OSError:
+            pass  # a váltás akkor is él, csak a következő indításkor nem emlékszik rá
+        return True, ""
+
+    def pick_folder(self) -> dict:
+        """Mappaválasztó ablak megnyitása a felületről; a kiválasztott mappát azonnal be is állítja."""
+        if self.chat_lock.locked():
+            return {"ok": False, "error": "Az agent éppen dolgozik – várd meg, míg befejezi."}
+        try:
+            opened, chosen = winapp.pick_folder(str(self.root))
+        except Exception as exc:
+            return {"ok": False, "error": f"Nem sikerült megnyitni a mappaválasztót: {exc}"}
+        if not opened:
+            return {
+                "ok": False,
+                "error": "Nem sikerült mappaválasztó ablakot nyitni ezen a gépen. Írd be kézzel a mappa útvonalát, vagy indítsd a MiniCode-ot a --root <mappa> kapcsolóval.",
+            }
+        if not chosen:
+            return {"ok": False, "cancelled": True}
+        ok, err = self.set_root(chosen)
+        if not ok:
+            return {"ok": False, "error": err}
+        return {"ok": True, **self.snapshot()}
+
     # -- fájlok ---------------------------------------------------------------
     def _safe_path(self, rel: str) -> Path | None:
         try:
@@ -356,6 +401,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        # Minden JSON-válasz után zárjuk a kapcsolatot: így egy félbehagyott vagy hibás kérés
+        # olvasatlan törzse nem keveredhet bele a következő kérésbe ugyanazon a kapcsolaton.
+        self.send_header("Connection", "close")
+        self.close_connection = True
         self.end_headers()
         self.wfile.write(body)
 
@@ -449,6 +498,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/key":
                 ok, err = st.set_key(str(data.get("provider") or ""), data.get("key") or "")
                 self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
+            elif path == "/api/root":
+                ok, err = st.set_root(data.get("path"))
+                self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
+            elif path == "/api/pick-folder":
+                self._send_json(st.pick_folder())
             elif path == "/api/approve":
                 done = st.resolve_approval(str(data.get("id") or ""), str(data.get("choice") or ""))
                 self._send_json({"ok": done})
@@ -578,7 +632,6 @@ def run_app(
       2. ha az nem indult el: Edge/Chrome app-ablak, végül az alapböngésző.
     open_window=False: csak a helyi szerver fut (a cím kiírva a konzolra).
     """
-    from . import winapp
     from .config import config_path
 
     root = Path(root).resolve()

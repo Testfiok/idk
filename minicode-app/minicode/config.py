@@ -57,6 +57,8 @@ class Config:
     providers: list[Provider] = field(default_factory=list)
     max_steps: int = 25
     approval: str = "ask"
+    # Az asztali appban utoljára választott munkakönyvtár (a következő indításkor ezt nyitja meg).
+    last_root: str = ""
 
     def available(self) -> list[Provider]:
         return [p for p in self.providers if p.has_key()]
@@ -186,6 +188,7 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
         providers=providers,
         max_steps=int(raw.get("max_steps", 25)),
         approval=raw.get("approval", "ask"),
+        last_root=str(raw.get("last_root") or ""),
     )
     if cfg.approval not in APPROVAL_MODES:
         cfg.approval = "ask"
@@ -204,6 +207,7 @@ def save_config(cfg: Config, path: Path | None = None) -> Path:
         "providers": [asdict(p) for p in cfg.providers],
         "max_steps": cfg.max_steps,
         "approval": cfg.approval,
+        "last_root": cfg.last_root,
     }
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     try:

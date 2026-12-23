@@ -403,6 +403,180 @@ class DesktopServerTests(unittest.TestCase):
         self.assertEqual([m["role"] for m in srv.requests[1]["body"]["messages"]], ["system", "user"])
 
 
+class WorkspaceTests(unittest.TestCase):
+    """A munkakönyvtár választása: /api/root, /api/pick-folder, last_root a configban."""
+
+    def _make(self, mode: str = "ask"):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        root = base / "elso"
+        root.mkdir()
+        (root / "a.txt").write_text("elso", encoding="utf-8")
+        other = base / "masodik"
+        other.mkdir()
+        (other / "b.py").write_text("print('masodik')\n", encoding="utf-8")
+        prov = Provider(name="mock", base_url="http://127.0.0.1:9/v1", model="mock-model", api_key="test-key")
+        cfg = Config(providers=[prov])
+        cfg_path = base / "config.json"
+        state = AppState(cfg, cfg_path, root, mode)
+        httpd = MiniCodeServer(("127.0.0.1", 0), state)
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        return httpd, state, root, other, cfg_path
+
+    def test_set_root_switches_everything_and_remembers(self):
+        httpd, state, root, other, cfg_path = self._make()
+        port = httpd.server_address[1]
+        old_prompt = state.agent.system_message["content"]
+        self.assertEqual(state.agent.messages[0]["content"], old_prompt)
+
+        status, raw = http_json(port, "POST", "/api/root", token=state.token, payload={"path": str(other)})
+        self.assertEqual(status, 200, raw)
+        data = json.loads(raw)
+        self.assertTrue(data["ok"])
+        self.assertEqual(Path(data["root"]), other.resolve())
+        self.assertEqual(state.toolbox.root, other.resolve(), "az agent toolboxa is az új mappában dolgozik")
+        self.assertIn(str(other.resolve()), state.agent.system_message["content"])
+        self.assertNotEqual(state.agent.system_message["content"], old_prompt)
+        self.assertIs(state.agent.messages[0], state.agent.system_message, "a beszélgetés rendszerüzenete is frissült")
+        # a fájlpanel már az új mappát listázza
+        status, raw = http_json(port, "GET", "/api/files?path=.", token=state.token)
+        self.assertEqual([e["name"] for e in json.loads(raw)["entries"]], ["b.py"])
+        status, raw = http_json(port, "GET", "/api/file?path=b.py", token=state.token)
+        self.assertIn("masodik", json.loads(raw)["content"])
+        # a régi mappából nem olvasható fájl
+        status, raw = http_json(port, "GET", "/api/file?path=a.txt", token=state.token)
+        self.assertIn("error", json.loads(raw))
+        # a választás a configba mentődött (a következő indítás ezt nyitja meg)
+        saved = json.loads(cfg_path.read_text(encoding="utf-8"))
+        self.assertEqual(Path(saved["last_root"]), other.resolve())
+        self.assertEqual(saved["providers"][0]["api_key"], "test-key", "a kulcs megmarad a configban")
+
+        # üres útvonal nem törli a beállított mappát
+        status, raw = http_json(port, "POST", "/api/root", token=state.token, payload={"path": "  "})
+        self.assertEqual(status, 400)
+        self.assertEqual(state.root, other.resolve())
+
+    def test_set_root_errors_and_busy(self):
+        httpd, state, root, other, cfg_path = self._make()
+        port = httpd.server_address[1]
+
+        ok, err = state.set_root("")
+        self.assertFalse(ok)
+        self.assertTrue(err)
+        ok, err = state.set_root(str(other / "nincs-ilyen"))
+        self.assertFalse(ok)
+        self.assertIn("nem létezik", err)
+        ok, err = state.set_root(str(other / "b.py"))  # fájl, nem mappa
+        self.assertFalse(ok)
+        self.assertIn("nem létezik", err)
+        self.assertEqual(state.root, root.resolve(), "hibás útvonalnál nem változik a munkakönyvtár")
+
+        status, raw = http_json(port, "POST", "/api/root", token=state.token, payload={"path": str(other / "nincs")})
+        self.assertEqual(status, 400)
+        self.assertFalse(json.loads(raw)["ok"])
+        status, _ = http_json(port, "POST", "/api/root", payload={"path": str(other)})
+        self.assertEqual(status, 401)
+
+        # amíg az agent dolgozik, nem lehet váltani
+        state.chat_lock.acquire()
+        try:
+            ok, err = state.set_root(str(other))
+            self.assertFalse(ok)
+            self.assertIn("dolgozik", err)
+            res = state.pick_folder()
+            self.assertFalse(res["ok"])
+            self.assertIn("dolgozik", res["error"])
+        finally:
+            state.chat_lock.release()
+        self.assertEqual(state.root, root.resolve())
+        self.assertFalse(cfg_path.exists(), "hibás/elutasított váltásnál nem írunk configot")
+
+    def test_pick_folder_uses_native_dialog_and_switches_root(self):
+        httpd, state, root, other, cfg_path = self._make()
+        port = httpd.server_address[1]
+
+        with mock.patch("minicode.desktop.winapp.pick_folder", return_value=(True, str(other))) as pick:
+            status, raw = http_json(port, "POST", "/api/pick-folder", token=state.token, payload={})
+        self.assertEqual(status, 200, raw)
+        data = json.loads(raw)
+        self.assertTrue(data["ok"])
+        self.assertEqual(Path(data["root"]), other.resolve())
+        pick.assert_called_once_with(str(root.resolve()))
+        self.assertEqual(state.root, other.resolve())
+
+        # a felhasználó megszakította a dialógust
+        with mock.patch("minicode.desktop.winapp.pick_folder", return_value=(True, None)):
+            res = state.pick_folder()
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["cancelled"])
+        self.assertEqual(state.root, other.resolve())
+
+        # nincs mappaválasztó ezen a gépen
+        with mock.patch("minicode.desktop.winapp.pick_folder", return_value=(False, None)):
+            status, raw = http_json(port, "POST", "/api/pick-folder", token=state.token, payload={})
+        data = json.loads(raw)
+        self.assertEqual(status, 200)
+        self.assertFalse(data["ok"])
+        self.assertIn("--root", data["error"])
+
+        # a dialógus nem létező mappát adott vissza
+        with mock.patch("minicode.desktop.winapp.pick_folder", return_value=(True, str(other / "nincs"))):
+            res = state.pick_folder()
+        self.assertFalse(res["ok"])
+        self.assertIn("nem létezik", res["error"])
+
+        # a mappaválasztó kivételt dob
+        with mock.patch("minicode.desktop.winapp.pick_folder", side_effect=RuntimeError("boom")):
+            res = state.pick_folder()
+        self.assertFalse(res["ok"])
+        self.assertIn("boom", res["error"])
+
+        status, _ = http_json(port, "POST", "/api/pick-folder", payload={})
+        self.assertEqual(status, 401, "a mappaválasztó is tokennel védett")
+
+    def test_connection_stays_clean_after_error_responses(self):
+        """Hibás (400/401) kérés után ugyanazon a kliens-kapcsolaton a következő kérés is rendben lefut."""
+        httpd, state, root, other, cfg_path = self._make()
+        port = httpd.server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        self.addCleanup(conn.close)
+        auth = {"Content-Type": "application/json", "X-MC-Token": state.token}
+
+        conn.request("POST", "/api/root", body=json.dumps({"path": ""}), headers=auth)
+        resp = conn.getresponse()
+        resp.read()
+        self.assertEqual(resp.status, 400)
+
+        # 401 tokennel védett végponton, olvasatlan törzzsel
+        conn.request("POST", "/api/root", body=json.dumps({"path": str(other)}), headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        resp.read()
+        self.assertEqual(resp.status, 401)
+
+        # utána ugyanezzel a HTTPConnection objektummal: új kapcsolat, tiszta kérés
+        conn.request("GET", "/api/state", headers={"X-MC-Token": state.token})
+        resp = conn.getresponse()
+        data = json.loads(resp.read())
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(Path(data["root"]), root.resolve())
+
+        with mock.patch("minicode.desktop.winapp.pick_folder", return_value=(True, None)):
+            conn.request("POST", "/api/pick-folder", body="{}", headers=auth)
+            resp = conn.getresponse()
+            data = json.loads(resp.read())
+        self.assertEqual(resp.status, 200)
+        self.assertTrue(data.get("cancelled"))
+
+        conn.request("POST", "/api/root", body=json.dumps({"path": str(other)}), headers=auth)
+        resp = conn.getresponse()
+        data = json.loads(resp.read())
+        self.assertEqual(resp.status, 200)
+        self.assertTrue(data["ok"])
+
+
 class WinAppTests(unittest.TestCase):
     """A Windows .exe (natív ablak) körüli apróságok: mikor használható, belépési pont, ikon, spec."""
 
@@ -459,9 +633,88 @@ class WinAppTests(unittest.TestCase):
                 self.assertEqual(args, ["--app", "--root", work])
                 self.assertTrue(Path(work).is_dir(), "argumentum nélkül létrehozza a munkakönyvtárat")
                 self.assertEqual(minicode_app.build_args(["--app", "--root", "X", "--browser-window"]), ["--app", "--root", "X", "--browser-window"])
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("MINICODE_WORKSPACE", None)
-            self.assertEqual(minicode_app.default_workspace().name, "MiniCode-workspace")
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items() if k not in ("MINICODE_WORKSPACE", "MINICODE_HOME")}
+            env["MINICODE_CONFIG"] = str(Path(tmp) / "config.json")
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(minicode_app.default_workspace().name, "MiniCode-workspace")
+
+    def test_default_workspace_prefers_saved_last_root(self):
+        import minicode_app
+        from minicode.config import default_config, save_config
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cfg_file = base / "config.json"
+            chosen = base / "sajat-projekt"
+            chosen.mkdir()
+            cfg = default_config()
+            cfg.last_root = str(chosen)
+            save_config(cfg, cfg_file)
+            self.assertEqual(load_config(cfg_file)[0].last_root, str(chosen), "a last_root körbejár a configon")
+
+            env = {k: v for k, v in os.environ.items() if k not in ("MINICODE_WORKSPACE", "MINICODE_HOME")}
+            env["MINICODE_CONFIG"] = str(cfg_file)
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(minicode_app.default_workspace(), chosen.resolve())
+                self.assertEqual(minicode_app.build_args([]), ["--app", "--root", str(chosen.resolve())])
+                # ha a mentett mappa eltűnt, visszaesik az alapértelmezett munkakönyvtárra
+                chosen.rmdir()
+                self.assertEqual(minicode_app.default_workspace().name, "MiniCode-workspace")
+                # a MINICODE_WORKSPACE felülírja a mentett mappát
+                env["MINICODE_WORKSPACE"] = str(base / "mas")
+                with mock.patch.dict(os.environ, env, clear=True):
+                    self.assertEqual(minicode_app.default_workspace(), base / "mas")
+                self.assertEqual(minicode_app.build_args(["--app", "--root", "X"]), ["--app", "--root", "X"])
+
+    def test_pick_folder_prefers_native_window_dialog(self):
+        from minicode import winapp
+
+        calls = {}
+
+        class FakeWindow:
+            def create_file_dialog(self, kind, directory=""):
+                calls["kind"] = kind
+                calls["directory"] = directory
+                return ("C:\\projektek\\sajat",)
+
+        fake = types.ModuleType("webview")
+        fake.FileDialog = types.SimpleNamespace(FOLDER=20)
+        with mock.patch.object(winapp, "_window", FakeWindow()), mock.patch.dict(sys.modules, {"webview": fake}):
+            self.assertEqual(winapp.pick_folder("C:\\elozo"), (True, "C:\\projektek\\sajat"))
+            self.assertEqual(calls, {"kind": 20, "directory": "C:\\elozo"})
+
+        class CancelWindow:
+            def create_file_dialog(self, kind, directory=""):
+                return None
+
+        with mock.patch.object(winapp, "_window", CancelWindow()), mock.patch.dict(sys.modules, {"webview": fake}):
+            self.assertEqual(winapp.pick_folder(), (True, None), "a megszakítás nem hiba")
+
+        class BrokenWindow:
+            def create_file_dialog(self, kind, directory=""):
+                raise RuntimeError("nincs dialógus")
+
+        # ha a natív dialógus hibát dob, jön a következő háttér (itt: nincs tkinter → nem elérhető)
+        with mock.patch.object(winapp, "_window", BrokenWindow()), mock.patch.object(winapp.sys, "platform", "linux"), \
+                mock.patch.dict(sys.modules, {"webview": fake, "tkinter": None}):
+            self.assertEqual(winapp.pick_folder(), (False, None))
+
+        # natív ablak nélkül, nem Windows-on: tkinter sincs → nem elérhető
+        with mock.patch.object(winapp, "_window", None), mock.patch.object(winapp.sys, "platform", "linux"), \
+                mock.patch.dict(sys.modules, {"tkinter": None}):
+            self.assertEqual(winapp.pick_folder(), (False, None))
+
+    def test_powershell_pick_folder_script(self):
+        from minicode import winapp
+
+        script = winapp._ps_folder_script()
+        self.assertIn("FolderBrowserDialog", script)
+        self.assertIn("MINICODE_PICK_OUT", script)
+        self.assertIn("MINICODE_PICK_INITIAL", script)
+        self.assertIn("UTF8Encoding", script, "az útvonal UTF-8-ban megy vissza (ékezetes mappanevek is jók)")
+        with mock.patch.object(winapp.sys, "platform", "linux"):
+            self.assertEqual(winapp.powershell_pick_folder("x"), (False, None))
 
 
 if __name__ == "__main__":
