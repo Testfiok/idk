@@ -39,7 +39,9 @@ def default_workspace() -> Path:
         if last:
             candidate = Path(last).expanduser()
             if candidate.is_dir():
-                return candidate
+                # feloldva (a rövid 8.3-as útvonalakat, pl. RUNNER~1, is hosszúra bontja – így ugyanaz
+                # az útvonal lesz, mint amit a set_root mentett)
+                return candidate.resolve()
     except Exception:
         pass
     return Path.home() / "MiniCode-workspace"
