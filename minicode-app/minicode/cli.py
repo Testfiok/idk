@@ -265,6 +265,11 @@ def main(argv: list[str] | None = None) -> int:
     cfg_file = args.config or config_path()
     cfg, created = load_config(cfg_file)
 
+    if not args.app:
+        from . import local
+
+        local.refresh(cfg)
+
     if args.init:
         ui.ok(f"Config: {cfg_file}")
         print_providers(ui, cfg)
@@ -332,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
         available,
         ui,
         max_steps=args.max_steps or cfg.max_steps,
+        extra_instructions=cfg.extra_instructions,
     )
 
     if args.continue_:
@@ -339,6 +345,10 @@ def main(argv: list[str] | None = None) -> int:
             ui.ok(f"Előző beszélgetés folytatása betöltve ({len(agent.messages) - 1} üzenet).")
         else:
             ui.say("Nem találtam folytatható beszélgetést ehhez a munkakönyvtárhoz.")
+
+    image = next((p for p in cfg.providers if p.name == cfg.image_provider), None)
+    if image and cfg.image_model and (image.has_key() or image.keyless):
+        toolbox.image_backend = (image, cfg.image_model)
 
     task = " ".join(args.task).strip()
     if task:

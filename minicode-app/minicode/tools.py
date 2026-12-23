@@ -8,6 +8,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from .media import generate_image
+
 IGNORED_DIRS = {
     ".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", "env",
     "dist", "build", ".minicode", ".mypy_cache", ".pytest_cache", ".ruff_cache",
@@ -121,6 +123,20 @@ TOOLS: list[Tool] = [
     ),
 ]
 
+IMAGE_TOOL = Tool(
+    "generate_image",
+    "Képet generál szöveges leírásból, és a munkakönyvtárba menti.",
+    {
+        "type": "object",
+        "properties": {
+            "prompt": {"type": "string", "description": "A kép leírása"},
+            "path": {"type": "string", "description": "Célfájl, pl. kepek/logo.png (nem írhat felül meglévőt)"},
+        },
+        "required": ["prompt", "path"],
+    },
+    True,
+)
+
 TOOL_SCHEMAS: list[dict] = [
     {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}
     for t in TOOLS
@@ -141,6 +157,14 @@ class ToolBox:
         self.approve_fn = approve_fn
         self.always_ok: set[str] = set()
         self.log: list[tuple[str, str, bool]] = []  # (tool, summary, ok)
+        self.image_backend: tuple | None = None  # (Provider, modell)
+
+    def schemas(self) -> list[dict]:
+        if not self.image_backend:
+            return TOOL_SCHEMAS
+        t = IMAGE_TOOL
+        fn = {"name": t.name, "description": t.description, "parameters": t.parameters}
+        return TOOL_SCHEMAS + [{"type": "function", "function": fn}]
 
     # -- engedélyezés ---------------------------------------------------
     def _authorize(self, tool: str, summary: str) -> bool:
@@ -184,7 +208,7 @@ class ToolBox:
         if not isinstance(args, dict):
             return False, "Hiba: az argumentumok nem JSON objektumok."
         handler = getattr(self, "_tool_" + name, None)
-        if handler is None or name not in MUTATING_TOOLS | {"list_files", "read_file", "search_files"}:
+        if handler is None or name not in MUTATING_TOOLS | {"generate_image", "list_files", "read_file", "search_files"}:
             return False, f"Hiba: ismeretlen eszköz: {name}"
         try:
             ok, output = handler(args)
@@ -308,6 +332,23 @@ class ToolBox:
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
         return True, f"Szerkesztve: {self._rel(path)} ({count if replace_all else 1} csere)"
+
+    def _tool_generate_image(self, args: dict) -> tuple[bool, str]:
+        if not self.image_backend:
+            raise ToolError("nincs beállítva képgenerálás (image_provider, image_model a config.json-ban)")
+        prompt = args.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ToolError("a 'prompt' kötelező")
+        path = self._resolve(args.get("path", ""), for_write=True)
+        if path.exists():
+            raise ToolError("a célfájl már létezik, adj másik nevet")
+        provider, model = self.image_backend
+        if not self._authorize("generate_image", f"{self._rel(path)} – {model}: {prompt[:120]}"):
+            return False, "Megtagadva: a felhasználó nem engedélyezte a képgenerálást."
+        image = generate_image(provider, model, prompt)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(image)
+        return True, f"Kép mentve: {self._rel(path)} ({len(image)} bájt)"
 
     def _iter_candidate_files(self, base: Path):
         if base.is_file():

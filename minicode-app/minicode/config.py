@@ -59,6 +59,11 @@ class Config:
     approval: str = "ask"
     # Az asztali appban utoljára választott munkakönyvtár (a következő indításkor ezt nyitja meg).
     last_root: str = ""
+    # Saját utasítások, a rendszerprompt végére kerülnek.
+    extra_instructions: str = ""
+    # Képgenerálás (OpenAI-kompatibilis /images/generations): szolgáltató azonosító + modell.
+    image_provider: str = ""
+    image_model: str = ""
 
     def available(self) -> list[Provider]:
         return [p for p in self.providers if p.has_key()]
@@ -189,6 +194,9 @@ def load_config(path: Path | None = None) -> tuple[Config, bool]:
         max_steps=int(raw.get("max_steps", 25)),
         approval=raw.get("approval", "ask"),
         last_root=str(raw.get("last_root") or ""),
+        extra_instructions=str(raw.get("extra_instructions") or ""),
+        image_provider=str(raw.get("image_provider") or ""),
+        image_model=str(raw.get("image_model") or ""),
     )
     if cfg.approval not in APPROVAL_MODES:
         cfg.approval = "ask"
@@ -204,10 +212,14 @@ def save_config(cfg: Config, path: Path | None = None) -> Path:
     path = path or config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {
-        "providers": [asdict(p) for p in cfg.providers],
+        # a helyben felismert szerverek minden induláskor újra felderítődnek, nem mentjük őket
+        "providers": [asdict(p) for p in cfg.providers if not p.name.startswith("local-")],
         "max_steps": cfg.max_steps,
         "approval": cfg.approval,
         "last_root": cfg.last_root,
+        "extra_instructions": cfg.extra_instructions,
+        "image_provider": cfg.image_provider,
+        "image_model": cfg.image_model,
     }
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     try:

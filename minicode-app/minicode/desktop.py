@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import __version__, winapp
+from . import __version__, local, winapp
 from .agent import Agent, build_system_prompt
 from .config import APPROVAL_MODES, Config, Provider, load_catalog, save_config
 
@@ -111,6 +111,7 @@ class AppState:
         self._approve_lock = threading.Lock()
         self._pending: dict[str, dict] = {}
 
+        local.refresh(cfg)
         usable = [p for p in cfg.providers if p.base_url]
         self.selected_provider: Provider | None = next((p for p in usable if p.has_key()), None)
         if self.selected_provider is None:
@@ -119,7 +120,29 @@ class AppState:
             raise SystemExit("Nincs használható szolgáltató a katalógusban.")
 
         self.toolbox = ToolBox(self.root, mode=self.mode, approve_fn=self._approve)
-        self.agent = Agent(self.toolbox, self._chain(), EventUI(self._emit))
+        self._apply_image_backend()
+        self.agent = Agent(
+            self.toolbox, self._chain(), EventUI(self._emit),
+            extra_instructions=cfg.extra_instructions,
+        )
+
+    def _apply_image_backend(self) -> None:
+        p = next((x for x in self.cfg.providers if x.name == self.cfg.image_provider), None)
+        ready = p is not None and self.cfg.image_model and (p.has_key() or p.keyless)
+        self.toolbox.image_backend = (p, self.cfg.image_model) if ready else None
+
+    def set_instructions(self, text: Any) -> tuple[bool, str]:
+        if self.chat_lock.locked():
+            return False, "Az agent éppen dolgozik."
+        if not isinstance(text, str) or len(text) > 4000:
+            return False, "Legfeljebb 4000 karakter lehet."
+        self.cfg.extra_instructions = text.strip()
+        self.agent.system_message["content"] = build_system_prompt(str(self.root), self.cfg.extra_instructions)
+        try:
+            save_config(self.cfg, self.cfg_file)
+        except OSError as exc:
+            return False, f"nem tudtam elmenteni a configot: {exc}"
+        return True, ""
 
     # -- események -----------------------------------------------------------
     def _emit(self, event: dict) -> None:
@@ -208,6 +231,7 @@ class AppState:
             "version": __version__,
             "root": str(self.root),
             "mode": self.mode,
+            "instructions": self.cfg.extra_instructions,
             "busy": self.chat_lock.locked(),
             "selected": {"provider": sel.name if sel else "", "model": sel.model if sel else ""},
             "providers": [self.provider_info(p) for p in self.cfg.providers if p.base_url],
@@ -230,6 +254,7 @@ class AppState:
         if p is None:
             return False, "ismeretlen szolgáltató"
         p.api_key = key.strip() if isinstance(key, str) else ""
+        self._apply_image_backend()
         try:
             save_config(self.cfg, self.cfg_file)
         except OSError as exc:
@@ -260,7 +285,7 @@ class AppState:
         self.root = target
         self.toolbox.root = target
         # az agent rendszerüzenete (a beszélgetés első eleme) is az új mappát írja le
-        self.agent.system_message["content"] = build_system_prompt(str(target))
+        self.agent.system_message["content"] = build_system_prompt(str(target), self.cfg.extra_instructions)
         self.cfg.last_root = str(target)
         try:
             save_config(self.cfg, self.cfg_file)
@@ -505,6 +530,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
             elif path == "/api/key":
                 ok, err = st.set_key(str(data.get("provider") or ""), data.get("key") or "")
+                self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
+            elif path == "/api/instructions":
+                ok, err = st.set_instructions(data.get("text"))
                 self._send_json({"ok": ok, "error": err, **st.snapshot()}, 200 if ok else 400)
             elif path == "/api/root":
                 ok, err = st.set_root(data.get("path"))

@@ -419,6 +419,7 @@
     el.model.value = (keepModel && s.model) || provider.model;
     el.baseUrl.value = s.base || "";
     el.remember.checked = Boolean(s.remember);
+    el.instructions.value = s.instructions || "";
     const key = s.remember ? (localStorage.getItem(KEY_LOCAL) || "") : (sessionStorage.getItem(KEY_SESSION) || "");
     el.apiKey.value = key;
     syncProviderUI(false);
@@ -481,6 +482,7 @@
       model: el.model.value.trim() || p.model,
       base: el.baseUrl.value.trim(),
       remember,
+      instructions: el.instructions.value.trim(),
     });
     if (remember && key) {
       safeStore(localStorage, KEY_LOCAL, key);
@@ -776,7 +778,9 @@
           });
         };
 
-        const payload = [{ role: "system", content: SYSTEM_PROMPT }, ...trimHistory(state.history)];
+        const custom = el.instructions.value.trim();
+        const system = SYSTEM_PROMPT + (custom ? `\nUser's custom instructions:\n${custom}\n` : "");
+        const payload = [{ role: "system", content: system }, ...trimHistory(state.history)];
         let result;
         try {
           result = await requestChat(conn, payload, (delta) => {
@@ -911,7 +915,7 @@
     Object.assign(el, {
       provider: $("#provider"), model: $("#model"), modelList: $("#model-list"), baseUrl: $("#base-url"),
       baseRow: $("#base-row"), apiKey: $("#api-key"), toggleKey: $("#toggle-key"), remember: $("#remember-key"),
-      saveSettings: $("#save-settings"), clearKey: $("#clear-key"), keyState: $("#key-state"), keyHelp: $("#key-help"),
+      saveSettings: $("#save-settings"), instructions: $("#custom-instructions"), clearKey: $("#clear-key"), keyState: $("#key-state"), keyHelp: $("#key-help"),
       chatLog: $("#chat-log"), chatForm: $("#chat-form"), input: $("#chat-input"), sendBtn: $("#send-btn"),
       newChat: $("#new-chat"), suggestions: $("#suggestions"),
       wsFiles: $("#ws-files"), fileView: $("#file-view"), fileViewHead: $("#file-view-head"), resetFiles: $("#reset-files"),

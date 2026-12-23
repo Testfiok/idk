@@ -7,13 +7,14 @@ from datetime import date
 
 from .config import Provider
 from .llm import LLMError, ToolCall, chat_with_failover
-from .tools import TOOL_SCHEMAS, ToolBox
+from .tools import ToolBox
 
 CONTEXT_CHAR_BUDGET = 180_000
 
 
-def build_system_prompt(root: str) -> str:
+def build_system_prompt(root: str, extra: str = "") -> str:
     shell = "cmd.exe (shell=True alatt fut; PowerShellhez: powershell -NoProfile -Command \"...\")" if platform.system() == "Windows" else "/bin/sh"
+    custom = f"\nUser's custom instructions:\n{extra.strip()}\n" if extra.strip() else ""
     return f"""You are MiniCode, a pragmatic coding agent running in the user's terminal.
 
 Environment:
@@ -30,7 +31,7 @@ How to work:
 - Never invent tool output or claim something works without checking, unless you clearly say it is unverified.
 - Never print API keys, tokens or other secrets.
 - When you are done, give a short, concrete summary in the same language as the user (Hungarian by default): what you changed, how to try it, and any remaining issue.
-"""
+""" + custom
 
 
 def trim_messages(messages: list[dict], max_chars: int = CONTEXT_CHAR_BUDGET) -> list[dict]:
@@ -61,6 +62,8 @@ def trim_messages(messages: list[dict], max_chars: int = CONTEXT_CHAR_BUDGET) ->
 def _tool_summary(name: str, args: dict) -> str:
     if not isinstance(args, dict):
         return ""
+    if name == "generate_image":
+        return str(args.get("path", ""))
     if name == "run_command":
         return str(args.get("command", ""))[:160]
     if name in ("read_file", "write_file", "edit_file"):
@@ -92,6 +95,7 @@ class Agent:
         temperature: float | None = None,
         max_tokens: int | None = None,
         timeout: float = 120.0,
+        extra_instructions: str = "",
     ):
         if not providers:
             raise ValueError("legalább egy elérhető szolgáltató kell")
@@ -102,7 +106,7 @@ class Agent:
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout = timeout
-        self.system_message = {"role": "system", "content": build_system_prompt(str(toolbox.root))}
+        self.system_message = {"role": "system", "content": build_system_prompt(str(toolbox.root), extra_instructions)}
         self.messages: list[dict] = [self.system_message]
 
     # -- session ----------------------------------------------------------
@@ -141,7 +145,7 @@ class Agent:
                     provider, result = chat_with_failover(
                         self.providers,
                         payload,
-                        tools=TOOL_SCHEMAS,
+                        tools=self.toolbox.schemas(),
                         on_delta=ui.stream,
                         on_attempt=self._on_attempt,
                         timeout=self.timeout,

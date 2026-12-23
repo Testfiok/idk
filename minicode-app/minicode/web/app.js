@@ -530,7 +530,16 @@
   }
 
   /* ---------- események ---------- */
+  async function saveInstructions() {
+    try {
+      const text = document.getElementById("instructions").value;
+      applySnapshot(await api("/api/instructions", { method: "POST", body: JSON.stringify({ text }) }));
+      toast("Utasítások elmentve.");
+    } catch (e) { toast(e.message, true); }
+  }
+
   function bind() {
+    document.getElementById("save-instructions").addEventListener("click", saveInstructions);
     el.provider.addEventListener("change", () => { syncProviderUI(true); });
     el.model.addEventListener("change", () => { selectCurrent().catch(() => {}); });
     el.saveKey.addEventListener("click", () => saveKey(false));
@@ -570,6 +579,7 @@
     bind();
     try {
       const snap = await api("/api/state");
+      document.getElementById("instructions").value = snap.instructions || "";
       applySnapshot(snap);
       renderToolsAndCatalog();
       addWelcome();

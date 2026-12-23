@@ -55,6 +55,11 @@
       <p class="hint">A kulcs a saját gépeden, a <code>~/.minicode/config.json</code> fájlban tárolódik (jogosultság: csak te). A felület soha nem kapja vissza.</p>
 
       <details class="more">
+        <summary>Saját utasítások az agentnek</summary>
+        <textarea id="instructions" rows="4" maxlength="4000" style="width:100%" placeholder="pl. Mindig magyarul válaszolj, és futtasd le a teszteket."></textarea>
+        <button id="save-instructions" type="button" class="btn small">Mentés</button>
+      </details>
+      <details class="more">
         <summary>Eszközök, amiket az agent használhat</summary>
         <ul id="tools-list" class="tools-list"></ul>
       </details>

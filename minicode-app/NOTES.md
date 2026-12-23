@@ -2,6 +2,15 @@
 
 Rövid munkanapló arról, mi készült el, mi van folyamatban, és mi az, ami nem végezhető el innen.
 
+## 0.4.0 (kiadás még nincs; Windowson és valódi szolgáltatóval nincs kipróbálva)
+
+- **Helyi AI-k felismerése:** Ollama, LM Studio, llama.cpp, Jan (`127.0.0.1`), induláskor. A kiválasztásuk kézi.
+  Az eszközhívás a helyi modelltől függ.
+- **Saját utasítások:** asztali app (bal panel), CLI (`extra_instructions` a config.json-ban), webes demó.
+- **Képgenerálás** (`generate_image` eszköz): a config.json-ban `image_provider` (szolgáltató azonosítója) és
+  `image_model` kell. Csak OpenAI-kompatibilis `/images/generations` végponttal működik; álszerverrel tesztelve.
+- Nincs kész: videó- és hanggenerálás, failover-beállítás a felületen.
+
 ## Kész (app-v0.3.0)
 
 - **Munkakönyvtár-választó** (v0.2.0): felső sáv *📁 Mappa választása…* natív Windows dialógus (pywebview → PowerShell
