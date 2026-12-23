@@ -123,6 +123,24 @@
     el.keyState.innerHTML = msg;
   }
 
+  // A szolgáltató nem chat jellegű modelljei (kép, videó, hang, …) – tájékoztatásul, mert ezekhez
+  // külön végpont tartozik; a chat-agent az OpenAI-kompatibilis modellekkel dolgozik.
+  const OTHER_MODEL_LABELS = {
+    image: "Kép", video: "Videó", speech: "Beszéd (TTS)", transcription: "Átírás", embedding: "Embedding",
+    ocr: "OCR", moderation: "Moderáció", rerank: "Rerank",
+  };
+  function renderOtherModels(list) {
+    if (!Array.isArray(list) || !list.length) return "";
+    const byType = new Map();
+    for (const m of list) {
+      const t = (m && m.type) || "other";
+      if (!byType.has(t)) byType.set(t, []);
+      byType.get(t).push(`${esc(m.name || m.id)} <code>${esc(m.id)}</code>`);
+    }
+    const parts = [...byType.entries()].map(([t, names]) => `<strong>${esc(OTHER_MODEL_LABELS[t] || t)}:</strong> ${names.join(", ")}`);
+    return `<span class="other-title">Egyéb modellek (külön végponton, nem chat):</span> ${parts.join(" · ")}`;
+  }
+
   function syncProviderUI(resetModel) {
     const p = providerById(el.provider.value);
     if (!p) return;
@@ -135,6 +153,8 @@
     bits.push(`<span class="tier">${esc(p.tier === "permanent" ? "állandóan ingyenes" : p.tier === "renewable" ? "megújuló kreditek" : "egyszeri próba")}</span>`);
     if (p.note) bits.push(`<p>${esc(p.note)}</p>`);
     if (url) bits.push(`<p><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a></p>`);
+    const other = renderOtherModels(p.other_models);
+    if (other) bits.push(`<p class="other-models">${other}</p>`);
     el.providerInfo.innerHTML = bits.join("");
     updateKeyState();
   }
@@ -272,7 +292,7 @@
       <p>Az agent a jobb oldalon látható munkakönyvtárban dolgozik, valódi fájlokkal. Kérhetsz tőle kódot, szerkesztést, keresést, parancsfuttatást.</p>
       <ul>
         <li><strong>Munkakönyvtár:</strong> a felső sávban a <em>📁 Mappa választása…</em> gombbal (vagy a jobb oldali panelen, illetve útvonal beírásával) bármikor másik mappára válthatsz – az agent onnantól ott dolgozik, és a következő indításkor is azt nyitja meg.</li>
-        <li>Válassz szolgáltatót és modellt bal oldalon (82 ingyenes API), vagy kezdd a kulcs nélkül használhatóval.</li>
+        <li>Válassz szolgáltatót és modellt bal oldalon (82 ingyenes API, 415 chat-modell), vagy kezdd a kulcs nélkül használhatóval. A szolgáltató adatlapján a nem chat jellegű modelljei is látszanak (kép, videó, hang, átírás, embedding – külön végponton).</li>
         <li><strong>Kérdés</strong> módban minden írás és parancs előtt engedélyt kér – ez az alapértelmezett.</li>
         <li>Példa: „Nézd meg a fájlokat, és írj egy README-t a projekthez.”</li>
       </ul>`;

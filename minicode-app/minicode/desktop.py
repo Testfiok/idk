@@ -27,6 +27,13 @@ from typing import Any
 from . import __version__, winapp
 from .agent import Agent, build_system_prompt
 from .config import APPROVAL_MODES, Config, Provider, load_catalog, save_config
+
+# Nem chat jellegű modellek (kép, videó, hang, embedding, …) szolgáltatónként, névvel együtt.
+# Ezekhez külön API-végpont tartozik (nem az OpenAI-kompatibilis chat-úton mennek), ezért csak
+# tájékoztatóként jelennek meg a szolgáltató adatlapján.
+OTHER_MODELS: dict[str, list[dict[str, str]]] = {
+    e["id"]: list(e.get("other_model_list") or []) for e in load_catalog() if e.get("other_model_list")
+}
 from .llm import LLMError
 from .tools import IGNORED_DIRS, TOOLS, ToolBox
 
@@ -180,6 +187,7 @@ class AppState:
             "base_url": p.base_url,
             "models": list(p.models),
             "default_model": p.model,
+            "other_models": OTHER_MODELS.get(p.name, []),
             "keyless": p.keyless,
             "has_key": bool(src),
             "key_source": src,

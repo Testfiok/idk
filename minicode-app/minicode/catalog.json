@@ -6,6 +6,7 @@
   "usable": 82,
   "keyless": 4,
   "chat_models": 415,
+  "other_models": 37,
   "by_tier": {
    "permanent": 32,
    "renewable": 29,
@@ -32,6 +33,23 @@
     "transcription": 2,
     "moderation": 1
    },
+   "other_model_list": [
+    {
+     "id": "whisper-large-v3",
+     "name": "Whisper Large v3",
+     "type": "transcription"
+    },
+    {
+     "id": "whisper-large-v3-turbo",
+     "name": "Whisper Large v3 Turbo",
+     "type": "transcription"
+    },
+    {
+     "id": "openai/gpt-oss-safeguard-20b",
+     "name": "GPT-OSS Safeguard 20B",
+     "type": "moderation"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -72,6 +90,7 @@
    ],
    "default_model": "gemini-3.8-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -119,6 +138,13 @@
    "other_models": {
     "video": 1
    },
+   "other_model_list": [
+    {
+     "id": "thinkingmachines/inkling-2-small:free",
+     "name": "Inkling 2 Small",
+     "type": "video"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -154,6 +180,7 @@
    ],
    "default_model": "glm-4.7-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -202,6 +229,7 @@
    ],
    "default_model": "z-ai/glm-5.3-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -259,6 +287,53 @@
     "image": 1,
     "speech": 4
    },
+   "other_model_list": [
+    {
+     "id": "bge-m3",
+     "name": "BGE-M3 (embeddings)",
+     "type": "embedding"
+    },
+    {
+     "id": "whisper-large-v3-turbo",
+     "name": "Whisper Large v3 Turbo",
+     "type": "transcription"
+    },
+    {
+     "id": "Qwen3Guard-Gen-0.6B",
+     "name": "Qwen3Guard-Gen-0.6B (Beta)",
+     "type": "moderation"
+    },
+    {
+     "id": "Qwen3Guard-Gen-8B",
+     "name": "Qwen3Guard-Gen-8B (Beta)",
+     "type": "moderation"
+    },
+    {
+     "id": "stable-diffusion-xl-base-v10",
+     "name": "stable-diffusion-xl-base-v10",
+     "type": "image"
+    },
+    {
+     "id": "nvr-tts-es-es",
+     "name": "nvr-tts-es-es",
+     "type": "speech"
+    },
+    {
+     "id": "nvr-tts-de-de",
+     "name": "nvr-tts-de-de",
+     "type": "speech"
+    },
+    {
+     "id": "nvr-tts-en-us",
+     "name": "nvr-tts-en-us",
+     "type": "speech"
+    },
+    {
+     "id": "nvr-tts-it-it",
+     "name": "nvr-tts-it-it",
+     "type": "speech"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -295,6 +370,13 @@
    "other_models": {
     "image": 1
    },
+   "other_model_list": [
+    {
+     "id": "agnes-image-2.1-flash",
+     "name": "Agnes Image 2.1 Flash (image)",
+     "type": "image"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -331,6 +413,7 @@
    ],
    "default_model": "koboldcpp/Qwen3-4B",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -368,6 +451,7 @@
    ],
    "default_model": "aion-labs/aion-2.0",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -417,6 +501,18 @@
     "image": 1,
     "transcription": 1
    },
+   "other_model_list": [
+    {
+     "id": "@cf/black-forest-labs/flux-2-dev",
+     "name": "FLUX.2 Dev (image)",
+     "type": "image"
+    },
+    {
+     "id": "@cf/openai/whisper-large-v3-turbo",
+     "name": "Whisper Large v3 Turbo",
+     "type": "transcription"
+    }
+   ],
    "usable": false,
    "needs_placeholder": true,
    "openai_compatible": true,
@@ -459,6 +555,7 @@
    ],
    "default_model": "command-a-03-2025",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -495,6 +592,13 @@
    "other_models": {
     "embedding": 1
    },
+   "other_model_list": [
+    {
+     "id": "bge-m3",
+     "name": "BGE-M3 (embeddings)",
+     "type": "embedding"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -528,6 +632,7 @@
    ],
    "default_model": "lite",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -562,6 +667,7 @@
    ],
    "default_model": "kado",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -605,6 +711,7 @@
    ],
    "default_model": "nvidia/nemotron-3.5-lightning:free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -642,6 +749,7 @@
    ],
    "default_model": "auto",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -675,6 +783,7 @@
    ],
    "default_model": "qwen/qwen3.5-4b-free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -728,6 +837,7 @@
    ],
    "default_model": "Qwen/Qwen3.8-27B",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -763,6 +873,7 @@
    ],
    "default_model": "gpt-oss-120b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -799,6 +910,7 @@
    ],
    "default_model": "stepfun/step-3.7-flash:free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -836,6 +948,13 @@
    "other_models": {
     "ocr": 1
    },
+   "other_model_list": [
+    {
+     "id": "typhoon-ocr-v1.5",
+     "name": "Typhoon OCR 1.5",
+     "type": "ocr"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -870,6 +989,7 @@
    ],
    "default_model": "plugsky-micro",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -907,6 +1027,7 @@
    ],
    "default_model": "openai/gpt-oss-20b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -940,6 +1061,7 @@
    ],
    "default_model": "minimax-m3.1-flash:free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -979,6 +1101,18 @@
     "moderation": 1,
     "embedding": 1
    },
+   "other_model_list": [
+    {
+     "id": "aisingapore/SEA-Guard",
+     "name": "SEA-Guard (safety)",
+     "type": "moderation"
+    },
+    {
+     "id": "aisingapore/SEA-LION-ModernBERT-Embedding-600M",
+     "name": "SEA-LION Embedding 600M",
+     "type": "embedding"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1012,6 +1146,7 @@
    ],
    "default_model": "sensenova-6.8-flash-lite",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1051,6 +1186,7 @@
    ],
    "default_model": "THUDM/GLM-Z1-9B-0414",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1089,6 +1225,7 @@
    ],
    "default_model": "glm-4.7-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1127,6 +1264,18 @@
     "image": 1,
     "video": 1
    },
+   "other_model_list": [
+    {
+     "id": "cogview-3-flash",
+     "name": "CogView-3-Flash",
+     "type": "image"
+    },
+    {
+     "id": "cogvideox-flash",
+     "name": "CogVideoX-Flash",
+     "type": "video"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1168,6 +1317,7 @@
    ],
    "default_model": "nvidia/nemotron-3-super-120b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1207,6 +1357,7 @@
    ],
    "default_model": "ganymede-1.1",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1242,6 +1393,7 @@
    ],
    "default_model": "logfare/auto",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1277,6 +1429,7 @@
    ],
    "default_model": "raon-1-mini",
    "other_models": {},
+   "other_model_list": [],
    "usable": false,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1319,6 +1472,7 @@
    ],
    "default_model": "coding-glm-5.3-free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1358,6 +1512,7 @@
    ],
    "default_model": "GLM-5.3-Flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1394,6 +1549,7 @@
    ],
    "default_model": "qwen3.8-27b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1432,6 +1588,7 @@
    ],
    "default_model": "qwen/qwen3.7-flash:free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1463,6 +1620,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1496,6 +1654,7 @@
    ],
    "default_model": "deepseek-v4.1-flash-1017",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1533,6 +1692,7 @@
    ],
    "default_model": "zai-org/GLM-5.3-Flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1570,6 +1730,7 @@
    ],
    "default_model": "hanzo/zen",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1607,6 +1768,7 @@
    ],
    "default_model": "ibm/granite-4-h-small",
    "other_models": {},
+   "other_model_list": [],
    "usable": false,
    "needs_placeholder": false,
    "openai_compatible": false,
@@ -1643,6 +1805,7 @@
    ],
    "default_model": "openai-gpt-oss-120b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1680,6 +1843,18 @@
    "other_models": {
     "embedding": 2
    },
+   "other_model_list": [
+    {
+     "id": "qwen3-embedding:0.6b",
+     "name": "Qwen3 Embedding 0.6B",
+     "type": "embedding"
+    },
+    {
+     "id": "embeddinggemma-2:270m",
+     "name": "EmbeddingGemma 2 270M",
+     "type": "embedding"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1715,6 +1890,7 @@
    ],
    "default_model": "zai/glm-4.7-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1757,6 +1933,13 @@
    "other_models": {
     "moderation": 1
    },
+   "other_model_list": [
+    {
+     "id": "openai/gpt-oss-safeguard-20b",
+     "name": "GPT-OSS Safeguard 20B",
+     "type": "moderation"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1801,6 +1984,7 @@
    ],
    "default_model": "meganova-ai/manta-pro-1.0",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1836,6 +2020,7 @@
    ],
    "default_model": "deepseek-v4-flash-0731",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1873,6 +2058,7 @@
    ],
    "default_model": "openai/gpt-oss-120b",
    "other_models": {},
+   "other_model_list": [],
    "usable": false,
    "needs_placeholder": false,
    "openai_compatible": false,
@@ -1912,6 +2098,7 @@
    ],
    "default_model": "deepseek/deepseek-v4.1-flash-free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1952,6 +2139,7 @@
    ],
    "default_model": "google/gemma-4-31b-it",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -1991,6 +2179,7 @@
    ],
    "default_model": "deepseek-ai/DeepSeek-V4.1-Flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2031,6 +2220,7 @@
    ],
    "default_model": "moonshotai/Kimi-K3",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2065,6 +2255,7 @@
    ],
    "default_model": "free-Llama-3.1-8B-Instruct",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2100,6 +2291,7 @@
    ],
    "default_model": "deepseek-v4.1-flash:free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2142,6 +2334,7 @@
    ],
    "default_model": "nvidia/nemotron-3.5-lightning-free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2177,6 +2370,7 @@
    ],
    "default_model": "deepseek-v4.1-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2211,6 +2405,7 @@
    ],
    "default_model": "qwen/qwen2.5-coder-32b-instruct:free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2244,6 +2439,7 @@
    ],
    "default_model": "qwen3-coder-30b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2281,6 +2477,7 @@
    ],
    "default_model": "deepseek-ai/deepseek-v4-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2316,6 +2513,7 @@
    ],
    "default_model": "deepseek-v4.1-flash-free",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2350,6 +2548,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2391,6 +2590,7 @@
    ],
    "default_model": "zai-org/GLM-5.3",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2432,6 +2632,7 @@
    ],
    "default_model": "deepseek/deepseek-v4.1-flash-uncensored",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2468,6 +2669,7 @@
    ],
    "default_model": "gpt-oss-120b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2499,6 +2701,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": false,
    "needs_placeholder": false,
    "openai_compatible": false,
@@ -2534,6 +2737,7 @@
    ],
    "default_model": "zai-org/GLM-5.3-Flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2573,6 +2777,7 @@
    ],
    "default_model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2608,6 +2813,7 @@
    ],
    "default_model": "zai-org/GLM-5.1",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2645,6 +2851,7 @@
    ],
    "default_model": "gemini-3.1-pro-preview",
    "other_models": {},
+   "other_model_list": [],
    "usable": false,
    "needs_placeholder": false,
    "openai_compatible": false,
@@ -2678,6 +2885,7 @@
    ],
    "default_model": "moonshotai/kimi-k2.7-code",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2715,6 +2923,7 @@
    ],
    "default_model": "deepseek-v4-flash-0731",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2750,6 +2959,7 @@
    ],
    "default_model": "mercury-3",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2787,6 +2997,28 @@
    "other_models": {
     "embedding": 4
    },
+   "other_model_list": [
+    {
+     "id": "jina-embeddings-v5-text-small",
+     "name": "Jina Embeddings v5 Text Small",
+     "type": "embedding"
+    },
+    {
+     "id": "jina-embeddings-v5-text-nano",
+     "name": "Jina Embeddings v5 Text Nano",
+     "type": "embedding"
+    },
+    {
+     "id": "jina-embeddings-v5-omni-small",
+     "name": "Jina Embeddings v5 Omni Small",
+     "type": "embedding"
+    },
+    {
+     "id": "jina-embeddings-v3",
+     "name": "Jina Embeddings v3",
+     "type": "embedding"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2824,6 +3056,7 @@
    ],
    "default_model": "zai-org/glm-5.3",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2862,6 +3095,7 @@
    ],
    "default_model": "qwen3.8-flash",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2900,6 +3134,7 @@
    ],
    "default_model": "gpt-oss-120b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -2931,6 +3166,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": false,
    "needs_placeholder": false,
    "openai_compatible": false,
@@ -2965,6 +3201,7 @@
    ],
    "default_model": "sarvam-105b",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3017,6 +3254,13 @@
    "other_models": {
     "transcription": 1
    },
+   "other_model_list": [
+    {
+     "id": "whisper-large-v3",
+     "name": "Whisper Large v3",
+     "type": "transcription"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3048,6 +3292,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3088,6 +3333,7 @@
    ],
    "default_model": "deepseek-v4.1-flash-fast",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3121,6 +3367,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3159,6 +3406,13 @@
    "other_models": {
     "ocr": 1
    },
+   "other_model_list": [
+    {
+     "id": "zai-org/glm-ocr",
+     "name": "GLM OCR",
+     "type": "ocr"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3194,6 +3448,7 @@
    ],
    "default_model": "doubao-seed-2-1-pro-260915",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3230,6 +3485,38 @@
     "embedding": 5,
     "rerank": 1
    },
+   "other_model_list": [
+    {
+     "id": "voyage-4-large",
+     "name": "Voyage 4 Large",
+     "type": "embedding"
+    },
+    {
+     "id": "voyage-4",
+     "name": "Voyage 4",
+     "type": "embedding"
+    },
+    {
+     "id": "voyage-4-lite",
+     "name": "Voyage 4 Lite",
+     "type": "embedding"
+    },
+    {
+     "id": "voyage-code-3",
+     "name": "Voyage Code 3",
+     "type": "embedding"
+    },
+    {
+     "id": "rerank-2.5",
+     "name": "Rerank 2.5",
+     "type": "rerank"
+    },
+    {
+     "id": "voyage-multimodal-3.5",
+     "name": "Voyage Multimodal 3.5",
+     "type": "embedding"
+    }
+   ],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3268,6 +3555,7 @@
    ],
    "default_model": "Baichuan-M3-Plus",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3301,6 +3589,7 @@
    "models": [],
    "default_model": "",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,
@@ -3337,6 +3626,7 @@
    ],
    "default_model": "kimi-k3.1-pro",
    "other_models": {},
+   "other_model_list": [],
    "usable": true,
    "needs_placeholder": false,
    "openai_compatible": true,

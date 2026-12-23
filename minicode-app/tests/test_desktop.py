@@ -114,6 +114,38 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(non_usable), 7)
         self.assertIn("replicate", non_usable)
 
+    def test_other_models_include_media_models(self):
+        """A nem chat jellegű modellek (kép, videó, hang, …) névvel együtt a katalógusban vannak."""
+        from minicode.desktop import OTHER_MODELS
+
+        cat = {e["id"]: e for e in load_catalog()}
+        novai = {m["type"]: m for m in cat["novai"]["other_model_list"]}
+        self.assertEqual(novai["video"]["id"], "cogvideox-flash", "videó modell")
+        self.assertEqual(novai["image"]["id"], "cogview-3-flash", "kép modell")
+        ovh = cat["ovh-ai-endpoints"]["other_model_list"]
+        self.assertTrue(any(m["type"] == "image" and m["id"] == "stable-diffusion-xl-base-v10" for m in ovh))
+        self.assertTrue(any(m["type"] == "speech" for m in ovh), "TTS (beszéd) modellek")
+        self.assertTrue(any(m["type"] == "transcription" for m in cat["groq"]["other_model_list"]), "Whisper átírás")
+        self.assertEqual([m["type"] for m in cat["openrouter"]["other_model_list"] if "inkling" in m["id"]], ["video"])
+        total = 0
+        for e in cat.values():
+            chat = set(e["models"])
+            total += len(e["other_model_list"])
+            for m in e["other_model_list"]:
+                self.assertTrue(m["id"] and m["name"], e["id"])
+                self.assertNotEqual(m["type"], "chat", e["id"])
+                self.assertNotIn(m["id"], chat, f"{e['id']}: a chat-modell nem keveredik az egyéb listába")
+        self.assertGreaterEqual(total, 30)
+        self.assertEqual(len(OTHER_MODELS), sum(1 for e in cat.values() if e["other_model_list"]))
+        # a szolgáltató adatlapjára is bekerül (a felület ebből jeleníti meg)
+        with tempfile.TemporaryDirectory() as tmp:
+            prov = Provider(name="novai", base_url="https://example.invalid/v1", model="x", api_key="k")
+            state = AppState(Config(providers=[prov]), Path(tmp) / "config.json", Path(tmp), "ask")
+            info = state.provider_info(prov)
+        self.assertEqual({m["type"] for m in info["other_models"]}, {"video", "image"})
+        self.assertIn("cogvideox-flash", [m["id"] for m in info["other_models"]])
+        self.assertIn("CogVideoX-Flash", [m["name"] for m in info["other_models"]])
+
     def test_presets_and_default_config(self):
         self.assertEqual(len(PRESETS), 82)
         self.assertEqual(PRESETS[0]["name"], "groq")

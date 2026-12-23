@@ -24,6 +24,11 @@ A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív a
 - **Asztali app** helyi szerverrel, 3 hasított felülettel: szolgáltató + kulcs, beszélgetés, munkakönyvtár fájljai.
   A `MiniCode.exe` és a `pip install pywebview` után a forrásból indított app is **natív Windows ablakot** nyit
   (nincs külön böngészőablak, nincs konzol); `pywebview` nélkül vagy `--browser-window` kapcsolóval Edge/Chrome app-ablak nyílik.
+- **Egyéb (nem chat) modellek:** a szolgáltató adatlapján a katalógus nem chat jellegű modelljei is megjelennek
+  névvel és azonosítóval – kép (pl. `cogview-3-flash`, `stable-diffusion-xl-base-v10`), videó (`cogvideox-flash`,
+  `thinkingmachines/inkling-2-small:free`), beszéd/TTS, átírás (Whisper), embedding, OCR, moderáció, rerank
+  (összesen 37 modell 15 szolgáltatónál). Ezekhez külön API-végpont tartozik, ezért az agent nem hívja őket
+  automatikusan; a chat-agent az OpenAI-kompatibilis chat-modellekkel dolgozik (415 modell).
 - **Munkakönyvtár-választó:** az asztali appban a felső sáv *📁 Mappa választása…* (vagy a jobb panel *📁 Mappa*)
   gombja natív mappaválasztó dialógust nyit; kézzel is beírhatod az útvonalat. Az agent onnantól az új mappában
   dolgozik (az eszközök, a fájlpanel és a rendszerprompt is átáll), és a választás a configba mentődik (`last_root`),
