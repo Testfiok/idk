@@ -210,6 +210,36 @@ class DesktopServerTests(unittest.TestCase):
         return httpd, state, root, srv, cfg_path
 
     # -- alap ----------------------------------------------------------------
+    def test_preview_access_refresh_and_revocation(self):
+        httpd, state, *_ = self._start([])
+        port = httpd.server_address[1]
+        game = state.root / "game"
+        game.mkdir()
+        (game / "index.html").write_text("<script src='game.js'></script>")
+        script = game / "game.js"
+        script.write_text("start()")
+        (game / ".hidden.js").write_text("private")
+        (state.root / "outside.js").write_text("outside")
+        endpoint = "/api/preview?path=game/index.html"
+        self.assertEqual(http_json(port, "GET", endpoint)[0], 401)
+
+        def info():
+            return json.loads(http_json(port, "GET", endpoint, state.token)[1])
+
+        url = info()["url"]
+        self.assertNotIn(state.token, url)
+        base = url.rsplit("/", 1)[0] + "/"
+        with _OPENER.open(f"http://127.0.0.1:{port}{url}") as response:
+            self.assertIn("sandbox allow-scripts", response.headers["Content-Security-Policy"])
+        self.assertEqual(http_text(port, base + "game.js"), (200, "start()"))
+        for path in (".hidden.js", "%2e%2e/outside.js", "bad%5cname.js", "config.json"):
+            self.assertEqual(http_text(port, base + path)[0], 404)
+        self.assertFalse(info()["changed"])
+        script.unlink()
+        self.assertTrue(info()["changed"])
+        self.assertTrue(state.set_root(str(game))[0])
+        self.assertEqual(http_text(port, url)[0], 404)
+
     def test_static_files_and_token_auth(self):
         httpd, state, *_ = self._start([])
         port = httpd.server_address[1]

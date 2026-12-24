@@ -183,6 +183,8 @@
       syncProviderUI(false);
     }
     if (rootChanged) {
+      closePreview();
+      selected = "";
       // új munkakönyvtár: a fájlpanel és a fájlnézet az új mappára áll át
       state.dir = ".";
       el.fileView.hidden = true;
@@ -502,6 +504,18 @@
         else items.push(`<button type="button" class="file-item" data-file="${esc(e.path)}"><span>${esc(e.name)}</span><span class="size">${fmtSize(e.size)}</span></button>`);
       }
       el.filesList.innerHTML = items.length ? items.join("") : '<div class="empty">Ez a mappa üres.</div>';
+      el.filesList.querySelectorAll("[data-file]").forEach((file) => {
+        if (!/\.html?$/i.test(file.dataset.file)) return;
+        const row = document.createElement("div");
+        row.className = "game-row";
+        const play = document.createElement("button");
+        play.className = "btn small play";
+        play.textContent = "▷ Indítás";
+        play.title = file.dataset.file;
+        play.onclick = () => showPreview(file.dataset.file);
+        file.replaceWith(row);
+        row.append(file, play);
+      });
       el.filesList.querySelectorAll("[data-dir]").forEach((b) => b.addEventListener("click", () => { loadDir(b.dataset.dir); }));
       el.filesList.querySelectorAll("[data-file]").forEach((b) => b.addEventListener("click", () => openFile(b.dataset.file)));
     } catch (e) {
@@ -509,7 +523,68 @@
     }
   }
 
+  const layout = $(".layout"), stage = $("#stage"), frame = $("#stage iframe");
+  let selected = "", generation = 0, timer;
+  function closePreview() {
+    generation++;
+    clearTimeout(timer);
+    frame.removeAttribute("src");
+    stage.hidden = true;
+    layout.classList.remove("previewing", "expanded");
+    $("#expand").textContent = "Nagyítás";
+    $("#browse").setAttribute("aria-pressed", "true");
+    $("#preview").setAttribute("aria-pressed", "false");
+  }
+
+  async function showPreview(path) {
+    const id = ++generation;
+    clearTimeout(timer);
+    selected = path;
+    stage.hidden = false;
+    layout.classList.add("previewing");
+    $("#browse").setAttribute("aria-pressed", "false");
+    $("#preview").setAttribute("aria-pressed", "true");
+    $("#entry").textContent = path;
+    const status = $("#preview-status");
+    async function check(force) {
+      if (id !== generation) return;
+      if (force || ($("#live").checked && !document.hidden)) {
+        try {
+          const info = await api("/api/preview?path=" + encodeURIComponent(path));
+          if (id !== generation) return;
+          if (info.error) throw new Error(info.error);
+          if (force || info.changed || !status.hidden || frame.getAttribute("src") !== info.url) {
+            frame.src = info.url;
+          }
+          status.hidden = true;
+        } catch (err) {
+          if (id !== generation) return;
+          status.textContent = err.message;
+          status.hidden = false;
+        }
+      }
+      timer = setTimeout(() => check(false), 1200);
+    }
+    await check(true);
+    if (id === generation && matchMedia("(max-width:740px)").matches) stage.scrollIntoView();
+  }
+  $("#browse").onclick = closePreview;
+  $("#preview").onclick = () => {
+    if (!stage.hidden) return;
+    const files = [...el.filesList.querySelectorAll("[data-file]")].map(b => b.dataset.file)
+      .filter(path => /\.html?$/i.test(path));
+    const path = files.includes(selected) ? selected : files.find(p => /(^|\/)index\.html?$/i.test(p))
+      || (files.length === 1 && files[0]);
+    if (path) showPreview(path);
+    else toast("Nyisd meg a játék mappáját, majd a HTML-fájl mellett kattints az Indítás gombra.");
+  };
+  $("#restart").onclick = () => showPreview(selected);
+  $("#expand").onclick = () => {
+    $("#expand").textContent = layout.classList.toggle("expanded") ? "Kicsinyítés" : "Nagyítás";
+  };
+
   async function openFile(path) {
+    if (/\.html?$/i.test(path)) selected = path;
     try {
       const data = await api("/api/file?path=" + encodeURIComponent(path));
       if (data.error) { toast(data.error, true); return; }

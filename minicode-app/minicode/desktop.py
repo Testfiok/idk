@@ -105,6 +105,7 @@ class AppState:
         self.cfg_file = cfg_file
         self.root = Path(root).resolve()
         self.mode = mode if mode in APPROVAL_MODES else "ask"
+        self.preview = None
         self.token = secrets.token_urlsafe(24)
         self.chat_lock = threading.Lock()
         self.emit_fn = None
@@ -282,6 +283,7 @@ class AppState:
             return False, "Érvénytelen útvonal."
         if not target.is_dir():
             return False, f"A mappa nem létezik: {target}"
+        self.preview = None
         self.root = target
         self.toolbox.root = target
         # az agent rendszerüzenete (a beszélgetés első eleme) is az új mappát írja le
@@ -322,6 +324,28 @@ class AppState:
         except (ValueError, OSError, RuntimeError):
             return None
         return target
+
+    def preview_info(self, rel: str) -> dict:
+        root = self.root
+        entry = self._safe_path(rel)
+        if not entry or not entry.is_file() or entry.suffix.lower() not in (".html", ".htm"):
+            return {"error": "Válassz egy létező HTML-fájlt."}
+        entry.relative_to(root)
+        active = self.preview
+        if not active or active[:2] != (root, entry):
+            active = (root, entry, secrets.token_urlsafe(24), {})
+            self.preview = active
+        changed = False
+        for file, stamp in active[3].copy().items():
+            try:
+                current = file.stat().st_mtime_ns
+            except OSError:
+                current = None
+            if current != stamp:
+                changed = True
+                active[3].clear()
+                break
+        return {"changed": changed, "url": "/preview/" + active[2] + "/" + urllib.parse.quote(entry.name)}
 
     def rel_of(self, path: Path) -> str:
         try:
@@ -476,9 +500,58 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     # -- GET ------------------------------------------------------------------
+    def _preview_asset(self, path: str) -> None:
+        active = self.state.preview
+        key, _, name = path.removeprefix("/preview/").partition("/")
+        if not active or active[0] != self.state.root or key != active[2]:
+            self.send_error(404)
+            return
+        base = active[1].parent
+        try:
+            name = urllib.parse.unquote(name)
+            if any(c in name for c in ("\\", ":", "\x00")) or any(
+                not part or part.startswith(".") for part in name.split("/")
+            ):
+                raise ValueError
+            asset = (base / name).resolve(strict=True)
+            rel = asset.relative_to(base)
+            if any(part.startswith(".") for part in rel.parts) or not asset.is_file():
+                raise ValueError
+            ext = asset.suffix.lower()
+            if ext not in (
+                ".html .htm .js .mjs .css .json .wasm .png .jpg .jpeg .webp .gif .svg "
+                ".ico .avif .woff .woff2 .ttf .otf .wav .ogg .mp3 .mp4 .webm .glb .gltf .bin"
+            ).split() or asset.name.lower() == "config.json":
+                raise ValueError
+            stream = asset.open("rb")
+        except (ValueError, RuntimeError, OSError):
+            self.send_error(404)
+            return
+        with stream:
+            active[3][asset] = os.fstat(stream.fileno()).st_mtime_ns
+            mime = {".js": "text/javascript", ".mjs": "text/javascript",
+                    ".css": "text/css", ".wasm": "application/wasm"}.get(ext)
+            self.send_response(200)
+            self.send_header("Content-Type", mime or mimetypes.guess_type(name)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(os.fstat(stream.fileno()).st_size))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Access-Control-Allow-Origin", "null")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy",
+                             "sandbox allow-scripts; default-src 'self' data: blob:; "
+                             "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
+                             "style-src 'self' 'unsafe-inline'; object-src 'none'; "
+                             "frame-src 'none'; base-uri 'none'; form-action 'none'")
+            self.end_headers()
+            shutil.copyfileobj(stream, self.wfile)
+
     def do_GET(self) -> None:  # noqa: N802
         url = urllib.parse.urlsplit(self.path)
         path = url.path
+        if path.startswith("/preview/"):
+            self._preview_asset(path)
+            return
         if path in ("/", "/index.html"):
             self._serve_static("index.html")
             return
@@ -493,6 +566,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/api/state":
                     self._send_json(self.state.snapshot())
+                elif path == "/api/preview":
+                    self._send_json(self.state.preview_info((query.get("path") or [""])[0]))
                 elif path == "/api/files":
                     self._send_json(self.state.list_dir((query.get("path") or [""])[0]))
                 elif path == "/api/file":

@@ -1,5 +1,15 @@
 # MiniCode – OpenCode-szerű kódoló agent terminálba és asztali appként, ingyenes AI API-kkal
 
+## Élő játék-előnézet az asztali alkalmazásban
+
+1. A **Mappa** gombbal válaszd ki a projektet. A **Fájlok** panelen almappába is beléphetsz.
+2. Kattints a kívánt HTML-fájl melletti **▷ Indítás** gombra. Az **Előnézet** fül a kijelölt HTML-t, az index.html-t vagy az egyetlen HTML-fájlt nyitja meg.
+3. A chatben kérj változtatást, vagy ments a szerkesztődben. Az **Automatikus** mód kb. 1,2 másodpercenként figyeli a betöltött fájlokat. A frissítés újraindítja a játékot, ezért hosszabb próbához kapcsold ki, majd használd az **Újra** gombot.
+4. A **Nagyítás** kitölti az ablakot. A **Fájlok** fül leállítja a játékot.
+
+Statikus webes játékokhoz készült. Használj relatív elérési utakat, a HTML mellé vagy alá helyezett helyi erőforrásokat. A rejtett fájlok és a config.json tiltottak. A külön fejlesztői szervert igénylő projekteknél előbb készíts statikus buildet. A sandbox korlátozza a böngészős tárolást és a külső erőforrásokat. Csak megbízható kódot indíts, külön, titkokat nem tartalmazó játékmappából.
+
+
 A MiniCode egy saját használatra szánt kódoló agent (hasonló az OpenCode-hoz): adsz neki egy feladatot,
 ő pedig **fájlokat olvas/ír/szerkeszt, keres és parancsokat futtat** a munkakönyvtáradban – a válaszokat pedig
 az [awesome-free-ai-apis](../repo) repóban összegyűjtött **ingyenes, OpenAI-kompatibilis** szolgáltatóktól kéri.

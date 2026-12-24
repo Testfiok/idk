@@ -229,3 +229,22 @@ textarea { resize: vertical; }
   .file-view { max-height: none; }
   .file-view pre { max-height: 300px; }
 }
+
+.preview-tabs, .preview-bar, .game-row { display:flex; align-items:center; gap:6px; }
+.preview-tabs { margin-bottom:12px; }
+.preview-tabs button { flex:1; }
+.preview-tabs [aria-pressed=true], .play { color:var(--accent-2); background:var(--bg-3); border-color:var(--accent); }
+.game-row .file-item { flex:1; min-width:0; }
+.play { margin-right:5px; }
+.previewing .settings, .previewing .files > :not(.preview-tabs):not(#stage) { display:none; }
+.layout.previewing { grid-template-columns:minmax(320px, 2fr) minmax(390px, 3fr); }
+#stage:not([hidden]) { display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; }
+.preview-bar { flex-wrap:wrap; font-size:12px; color:var(--muted); }
+#entry { margin-right:auto; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--text); }
+#stage iframe { flex:1; width:100%; min-height:0; border:1px solid var(--line-2); border-radius:10px; background:white; }
+#preview-status { color:var(--warn); }
+@media (max-width:740px) {
+  .layout.previewing { grid-template-columns:minmax(0,1fr); }
+  .previewing .files { height:80vh; }
+}
+.layout.expanded .files { position:fixed; inset:0; z-index:20; }

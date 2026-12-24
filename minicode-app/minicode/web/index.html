@@ -82,6 +82,20 @@
     </section>
 
     <aside class="panel files" aria-label="Munkakönyvtár">
+      <div class="preview-tabs">
+        <button id="browse" class="btn small" aria-pressed="true">Fájlok</button>
+        <button id="preview" class="btn small" aria-pressed="false">▷ Előnézet</button>
+      </div>
+      <section id="stage" hidden>
+        <div class="preview-bar">
+          <strong id="entry"></strong>
+          <label><input id="live" type="checkbox" checked> Automatikus</label>
+          <button class="btn small" id="restart">↻ Újra</button>
+          <button class="btn small" id="expand">Nagyítás</button>
+        </div>
+        <p id="preview-status" role="status" hidden></p>
+        <iframe title="Játék előnézete" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+      </section>
       <div class="files-head">
         <h2>Munkakönyvtár</h2>
         <div class="files-actions">
