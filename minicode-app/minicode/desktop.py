@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, local, winapp
+from .runner import Runner, discover
 from .agent import Agent, build_system_prompt
 from .config import APPROVAL_MODES, Config, Provider, load_catalog, save_config
 
@@ -112,23 +113,44 @@ class AppState:
         self._approve_lock = threading.Lock()
         self._pending: dict[str, dict] = {}
 
-        local.refresh(cfg)
-        usable = [p for p in cfg.providers if p.base_url]
-        self.selected_provider: Provider | None = next((p for p in usable if p.has_key()), None)
-        if self.selected_provider is None:
-            self.selected_provider = next((p for p in usable if p.keyless), usable[0] if usable else None)
-        if self.selected_provider is None:
-            raise SystemExit("Nincs használható szolgáltató a katalógusban.")
+        self.runner = Runner()
+        self.refresh_local()
 
         self.toolbox = ToolBox(self.root, mode=self.mode, approve_fn=self._approve)
         self._apply_image_backend()
         self.agent = Agent(
-            self.toolbox, self._chain(), EventUI(self._emit),
+            self.toolbox, self._chain() or [Provider("offline", "", "")], EventUI(self._emit),
             extra_instructions=cfg.extra_instructions,
         )
 
+    def refresh_local(self):
+        local.refresh(self.cfg)
+        self.available = []
+        for p in self.cfg.providers:
+            try:
+                endpoint = urllib.parse.urlsplit(p.base_url)
+            except ValueError:
+                continue
+            if endpoint.scheme != "http" or endpoint.hostname not in ("127.0.0.1", "localhost", "::1"):
+                continue
+            if p.tier and p.tier != "local":
+                continue
+            if any(tag in p.model.lower() for tag in ("cloud", "remote")) and p.tier != "local":
+                continue
+            if p.tier == "local":
+                p.models = [m for m in p.models if not any(t in m.lower() for t in ("cloud", "embed", "remote"))]
+                if not p.models:
+                    continue
+                if p.model not in p.models:
+                    p.model = p.models[0]
+            self.available.append(p)
+        self.selected_provider = next(iter(self.available), None)
+        if hasattr(self, "agent"):
+            self.agent.providers = self._chain()
+            self._apply_image_backend()
+
     def _apply_image_backend(self) -> None:
-        p = next((x for x in self.cfg.providers if x.name == self.cfg.image_provider), None)
+        p = next((x for x in self.available if x.name == self.cfg.image_provider), None)
         ready = p is not None and self.cfg.image_model and (p.has_key() or p.keyless)
         self.toolbox.image_backend = (p, self.cfg.image_model) if ready else None
 
@@ -188,11 +210,7 @@ class AppState:
         sel = self.selected_provider
         if sel is None:
             return []
-        chain = [sel]
-        for p in self.cfg.providers:
-            if p is not sel and p.has_key():
-                chain.append(p)
-        return chain
+        return [sel]
 
     def key_source(self, p: Provider) -> str:
         if p.api_key:
@@ -235,23 +253,27 @@ class AppState:
             "instructions": self.cfg.extra_instructions,
             "busy": self.chat_lock.locked(),
             "selected": {"provider": sel.name if sel else "", "model": sel.model if sel else ""},
-            "providers": [self.provider_info(p) for p in self.cfg.providers if p.base_url],
+            "providers": [self.provider_info(p) for p in self.available],
             "non_usable": non_usable,
             "tools": [{"name": t.name, "mutating": t.mutating, "description": t.description} for t in TOOLS],
         }
 
     def set_selection(self, provider_id: str, model: Any = None) -> tuple[bool, str]:
-        p = next((x for x in self.cfg.providers if x.name == provider_id and x.base_url), None)
+        p = next((x for x in self.available if x.name == provider_id and x.base_url), None)
         if p is None:
             return False, "ismeretlen szolgáltató"
         if isinstance(model, str) and model.strip():
+            if (p.tier == "local" and model.strip() not in p.models) or any(
+                tag in model.lower() for tag in ("cloud", "remote")
+            ):
+                return False, "Válassz helyben elérhető modellt."
             p.model = model.strip()
         self.selected_provider = p
         self.agent.providers = self._chain()
         return True, ""
 
     def set_key(self, provider_id: str, key: Any) -> tuple[bool, str]:
-        p = next((x for x in self.cfg.providers if x.name == provider_id and x.base_url), None)
+        p = next((x for x in self.available if x.name == provider_id and x.base_url), None)
         if p is None:
             return False, "ismeretlen szolgáltató"
         p.api_key = key.strip() if isinstance(key, str) else ""
@@ -283,8 +305,12 @@ class AppState:
             return False, "Érvénytelen útvonal."
         if not target.is_dir():
             return False, f"A mappa nem létezik: {target}"
-        self.preview = None
-        self.root = target
+        with self.runner.lock:
+            self.runner.stop()
+            self.runner.process = None
+            self.runner.output = self.runner.entry = ""
+            self.preview = None
+            self.root = target
         self.toolbox.root = target
         # az agent rendszerüzenete (a beszélgetés első eleme) is az új mappát írja le
         self.agent.system_message["content"] = build_system_prompt(str(target), self.cfg.extra_instructions)
@@ -402,7 +428,11 @@ class AppState:
     # -- egy kör --------------------------------------------------------------
     def run_turn(self, user_text: str) -> None:
         sel = self.selected_provider
-        if sel is None or not (sel.has_key() or sel.keyless):
+        if sel is None:
+            self._emit({"type": "error", "text": "Indíts helyi modellt, majd keress újra."})
+            self._emit({"type": "done"})
+            return
+        if not (sel.has_key() or sel.keyless):
             name = sel.display() if sel else "?"
             self._emit({
                 "type": "error",
@@ -429,6 +459,12 @@ class AppState:
 class MiniCodeServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def server_close(self):
+        try:
+            self.state.runner.stop()
+        finally:
+            super().server_close()
 
     def __init__(self, addr, state: AppState):
         self.state = state
@@ -566,6 +602,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/api/state":
                     self._send_json(self.state.snapshot())
+                elif path == "/api/projects":
+                    self._send_json(discover(self.state.root, (query.get("path") or ["."])[0]))
+                elif path == "/api/run":
+                    self._send_json(self.state.runner.status())
                 elif path == "/api/preview":
                     self._send_json(self.state.preview_info((query.get("path") or [""])[0]))
                 elif path == "/api/files":
@@ -598,7 +638,51 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": "hibás kérés (JSON kellett)"}, 400)
             return
         try:
-            if path == "/api/select":
+            if path == "/api/local":
+                if st.chat_lock.locked():
+                    self._send_json({"error": "Várd meg a válasz végét."}, 409)
+                    return
+                st.refresh_local()
+                self._send_json(st.snapshot())
+            elif path == "/api/run":
+                action = data.get("action")
+                if action == "stop":
+                    self._send_json(st.runner.stop())
+                elif action in ("dock", "resize", "detach"):
+                    with st.runner.lock:
+                        dock = st.runner.dock
+                        try:
+                            if action == "detach":
+                                dock.detach()
+                            elif action == "dock":
+                                dock.attach(st.runner.process, winapp.native_handle(), data.get("bounds", []))
+                            else:
+                                dock.move(winapp.native_handle(), data.get("bounds", []))
+                        except (ValueError, TypeError, OSError) as exc:
+                            self._send_json({"error": str(exc)}, 400)
+                            return
+                        self._send_json(st.runner.status())
+                elif action == "input":
+                    st.runner.send(str(data.get("line", "")))
+                    self._send_json({"ok": True})
+                elif action == "start":
+                    with st.runner.lock:
+                        if data.get("root") != str(st.root) or st.mode == "readonly":
+                            self._send_json({"error": "Ellenőrizd a mappát és a csak olvasás módot."}, 409)
+                            return
+                        try:
+                            result = st.runner.start(st.root, str(data.get("dir", ".")), data.get("item"))
+                        except (OSError, ValueError) as exc:
+                            self._send_json({"error": str(exc)}, 400)
+                            return
+                    self._send_json(result)
+                else:
+                    self._send_json({"error": "Ismeretlen művelet."}, 400)
+            elif path == "/api/select":
+                if not st.available and not data.get("provider"):
+                    st.set_mode(data.get("mode"))
+                    self._send_json(st.snapshot())
+                    return
                 ok, err = st.set_selection(str(data.get("provider") or ""), data.get("model"))
                 if "mode" in data:
                     st.set_mode(data.get("mode"))
@@ -767,7 +851,8 @@ def run_app(
     base, url, actual_port = _endpoints(server)
     print(f"MiniCode {__version__} asztali app", flush=True)
     print(f"  Munkakönyvtár: {root}", flush=True)
-    print(f"  Szolgáltató:   {state.selected_provider.display()} ({state.selected_provider.model})", flush=True)
+    if state.selected_provider:
+        print(f"  Szolgáltató:   {state.selected_provider.display()} ({state.selected_provider.model})", flush=True)
     print(f"  Felület:       {base}/  (a tokent a megnyíló ablak tartalmazza)", flush=True)
     print("  Leállítás: az ablak bezárása (vagy Ctrl+C a terminálban)", flush=True)
 

@@ -83,20 +83,15 @@ jobs:
 
           A `MiniCode.exe` ebben a kiadásban van csatolva. **Nem kell hozzá Python** – letöltöd, és dupla klikkel indítod.
 
-          ### Használat
-          1. Töltsd le a `MiniCode.exe`-t, és tedd egy mappába (pl. Asztal).
-          2. Dupla klikk: megnyílik a MiniCode ablaka. A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
-          3. A bal oldalon válassz szolgáltatót és modellt, írd be az ingyenes API-kulcsod a „API-kulcs” mezőbe, és nyomj a „Mentés” gombra. Ha még nincs kulcsod, válassz kulcs nélkül használhatót: OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway.
-          4. Írd be a feladatot középen (Enter: küldés). „Kérdés” módban minden írás és parancs előtt engedélyt kér egy kártyán.
+          ### Projektindító és helyi AI
+          1. Válaszd ki a játékod mappáját, majd nyisd meg a **Futtatás** fület.
+          2. Ellenőrizd a javasolt indítófájlt és parancsot. Csak megbízható programnál nyomd meg az **Indítás** gombot.
+          3. A **Leállítás** gombbal bezárhatod a programot. Windows alatt a kompatibilis grafikus ablakokat az **Ablak beágyazása** gombbal hozhatod a panelre.
 
-          ### Jó tudni
-          - Kell hozzá a **Microsoft Edge WebView2 futtatókörnyezet** (Windows 11-en és a frissített Windows 10-en alapból ott van; ha hiányzik, a telepítőt a Microsoft oldaláról lehet letölteni).
-          - Ha az exe **nincs kódaláírva** (a repóban nincs beállítva a `WIN_CERT_PFX` titok), az első indításkor a SmartScreen piros „Windows protected your PC” ablakot mutathat („Unknown publisher”). Ez **nem vírusirtó-találat**, csak az ismeretlen kiadó jelzése: kattints a **Run anyway** gombra. Ha egyáltalán nem akarod látni, töltsd le parancssorból (a `curl.exe` nem teszi a fájlra az „internetről származó” jelölést): `curl.exe -L -o MiniCode.exe https://github.com/Testfiok/idk/releases/latest/download/MiniCode.exe`, vagy oldd fel a letöltött fájlt: `Unblock-File .\MiniCode.exe` (jobb klikk → Tulajdonságok → *Unblock*). A végleges megoldás a kódaláírás (fizetős tanúsítvány, pl. Azure Trusted Signing vagy CA-tól vásárolt OV/EV tanúsítvány; nyílt forrású projekteknek a SignPath Foundation ingyen biztosít aláírást) – ha a repó titkai között van `WIN_CERT_PFX` és `WIN_CERT_PASSWORD`, a workflow automatikusan aláírja az exe-t.
-          - Az API-kulcsok a saját gépeden, a `%USERPROFILE%\.minicode\config.json` fájlban tárolódnak (csak te olvashatod); a felület soha nem kapja vissza őket.
-          - Parancssorból ugyanez: `MiniCode.exe --app --root D:\projektek\sajatom` (natív ablak), `MiniCode.exe --app --browser-window` (Edge/Chrome app-ablak), `MiniCode.exe --help`.
-          - Forrásból: `python -m minicode --app` (a natív ablakhoz `pip install pywebview` kell, enélkül Edge/Chrome app-ablak nyílik).
+          A HTML-előnézet mellett Python, C# / WPF, Node.js és más projektek indíthatók. A kiválasztott projekthez a saját futtatókörnyezete vagy SDK-ja szükséges.
+          A chathez használj helyi modellt (Ollama, LM Studio, llama.cpp vagy Jan). Az előnézet és a futtatás AI nélkül is működik.
 
-          Mind a 82 használható ingyenes szolgáltató és 415 chat-modell a katalógusban; részletek: [minicode-app/README.md](https://github.com/Testfiok/idk/blob/main/minicode-app/README.md) és az oldal: https://testfiok.github.io/idk/
+          [Részletes útmutató](https://github.com/Testfiok/idk/blob/main/minicode-app/README.md)
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" minicode-app/dist/MiniCode.exe --clobber

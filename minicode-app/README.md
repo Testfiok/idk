@@ -1,4 +1,35 @@
-# MiniCode – OpenCode-szerű kódoló agent terminálba és asztali appként, ingyenes AI API-kkal
+# MiniCode 0.6.0 – projektindító és helyi AI
+
+## Futtatás
+
+1. Nyisd meg a **Mappa** gombbal a megbízható projektet. Ha több játék van benne, lépj be a kívánt almappába.
+2. Kattints a **Futtatás** fülre. A csillag jelzi az ajánlott indítást. Ellenőrizd a kiválasztott fájlt, a munkamappát és a parancsot. A listából választhatsz másik indítást, vagy közvetlenül egy fájl mellett is nyomhatsz **Futtatás** gombot.
+3. Az **Indítás** elindítja a programot. A kimenet és a kilépési kód a panelen látható, az alsó sorból szöveget küldhetsz. Módosítás után állítsd le és indítsd újra. Az **Újrakeresés** újraértékeli a projektet.
+4. Grafikus programoknál várd meg, amíg megjelenik az ablak. A natív Windows-verzióban az **Ablak beágyazása** a futó program ablakát a panelre helyezi. A **Külön ablak** visszaállítja. Egyes ablakkezelők, játékok és teljes képernyős módok csak külön ablakban használhatók.
+5. A **Leállítás** a futó folyamatot és a hozzá tartozó alfolyamatokat próbálja bezárni. Munkakönyvtár-váltás előtt ments, mert az is leállítja a programot.
+
+A keresés a kiválasztott mappán belül történik. A program a projektleírókat, a Python főágat, a játékciklust és a fájlneveket értékeli. A teszt- és példamappák alacsonyabb pontszámot kapnak. A keresés nem futtatja a projektet. A javaslat tévedhet, különösen több alkalmazást tartalmazó mappáknál.
+
+| Projekt | Felismerés és előfeltétel |
+| --- | --- |
+| Python | `.py`, `__main__.py`, Python 3.11-től a `pyproject.toml` scripts bejegyzései. Telepített Python vagy a munkamappa `.venv` környezete kell. |
+| C#, WPF, F#, VB | `.csproj`, `.fsproj`, `.vbproj` és a megfelelő .NET SDK. Egyetlen C#-fájlhoz .NET 10 vagy újabb kell. WPF-hez Windows szükséges. |
+| JavaScript, TypeScript | Node.js, npm dev/start/serve, illetve külön telepített tsx. |
+| Egyéb | HTML, Java, JAR, Go, Cargo, PHP, Ruby, Lua, Dart, Swift, Julia, R, Perl, F# script. Mindig a projekthez szükséges futtatókörnyezetet használd. |
+
+További nyelvekhez vagy saját indításhoz a projekt mappájában hozz létre egy `minicode.run.json` fájlt. Példa egy már lefordított C++-projekthez
+
+```json
+{"argv":["C:/Projektek/Jatek/build/Jatek.exe","--windowed"]}
+```
+
+A lista első eleme a telepített program neve vagy teljes elérési útja, a többi külön argumentum. A parancs a leíró mappájából indul, közvetlenül, shell nélkül. A függőségeket előre telepítsd. A futtatott kód a saját Windows-fiókod jogaival működik, a munkamappán kívül is módosíthat fájlokat. A **Csak olvasás** mód tiltja a natív indítást.
+
+## Helyi modellek
+
+A Windows-felület az Ollama, LM Studio, llama.cpp és Jan helyi kiszolgálókat keresi. Tölts be helyben egy megfelelő licencű modellt, indítsd el az OpenAI-kompatibilis kiszolgálót, majd kattints a **Helyi modellek keresése** gombra. A felület kiszűri a cloud, remote és embed jelölésű modelleket. A helyi kiszolgáló beállításait te ellenőrzöd, egy helyi proxy továbbíthat kéréseket. Az [Ollama helyi módja](https://docs.ollama.com/faq) is beállítható. A modell hardverigénye és licence továbbra is számít.
+
+Az asztali chat nem vált át külső API-ra. Az elmentett kulcsok és a külön parancssori katalógus megmaradnak. Ha nincs helyi szerver, a fájlkezelés, az előnézet és az indítás tovább működik.
 
 ## Élő játék-előnézet az asztali alkalmazásban
 
@@ -10,10 +41,6 @@
 Statikus webes játékokhoz készült. Használj relatív elérési utakat, a HTML mellé vagy alá helyezett helyi erőforrásokat. A rejtett fájlok és a config.json tiltottak. A külön fejlesztői szervert igénylő projekteknél előbb készíts statikus buildet. A sandbox korlátozza a böngészős tárolást és a külső erőforrásokat. Csak megbízható kódot indíts, külön, titkokat nem tartalmazó játékmappából.
 
 
-A MiniCode egy saját használatra szánt kódoló agent (hasonló az OpenCode-hoz): adsz neki egy feladatot,
-ő pedig **fájlokat olvas/ír/szerkeszt, keres és parancsokat futtat** a munkakönyvtáradban – a válaszokat pedig
-az [awesome-free-ai-apis](../repo) repóban összegyűjtött **ingyenes, OpenAI-kompatibilis** szolgáltatóktól kéri.
-
 Három felülete van, ugyanazzal az agenttel:
 
 - **Windows alkalmazás** (`MiniCode.exe`, letölthető a [Releases](https://github.com/Testfiok/idk/releases/latest) oldalról):
@@ -22,23 +49,16 @@ Három felülete van, ugyanazzal az agenttel:
   natív ablakban, ha telepítve van a `pywebview`, különben Edge/Chrome app-ablakban.
 - **Terminál (REPL)** (`python -m minicode`): parancssori felület.
 
-A repó **mind a 89 szolgáltatóját** ismeri: ebből **82 használható közvetlenül** (OpenAI-kompatibilis API),
-köztük **4 kulcs és regisztráció nélkül** (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway).
-A maradék 7 (nem OpenAI-kompatibilis vagy hiányzó base URL) a listában tájékoztatásul szerepel.
+A szolgáltatói katalógus a parancssori felülethez maradt elérhető.
 
 Forrásból futtatva csak a Python szabványos könyvtárát használja: **nincs `pip install`, nincs külső függőség.**
 A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív ablakhoz Edge WebView2 motorral).
 
 ## Mit tud
 
-- **Asztali app** helyi szerverrel, 3 hasított felülettel: szolgáltató + kulcs, beszélgetés, munkakönyvtár fájljai.
+- **Asztali app** helyi szerverrel, 3 hasított felülettel: helyi szolgáltató, beszélgetés, munkakönyvtár fájljai.
   A `MiniCode.exe` és a `pip install pywebview` után a forrásból indított app is **natív Windows ablakot** nyit
   (nincs külön böngészőablak, nincs konzol); `pywebview` nélkül vagy `--browser-window` kapcsolóval Edge/Chrome app-ablak nyílik.
-- **Egyéb (nem chat) modellek:** a szolgáltató adatlapján a katalógus nem chat jellegű modelljei is megjelennek
-  névvel és azonosítóval – kép (pl. `cogview-3-flash`, `stable-diffusion-xl-base-v10`), videó (`cogvideox-flash`,
-  `thinkingmachines/inkling-2-small:free`), beszéd/TTS, átírás (Whisper), embedding, OCR, moderáció, rerank
-  (összesen 37 modell 15 szolgáltatónál). Ezekhez külön API-végpont tartozik, ezért az agent nem hívja őket
-  automatikusan; a chat-agent az OpenAI-kompatibilis chat-modellekkel dolgozik (415 modell).
 - **Munkakönyvtár-választó:** az asztali appban a felső sáv *📁 Mappa választása…* (vagy a jobb panel *📁 Mappa*)
   gombja natív mappaválasztó dialógust nyit; kézzel is beírhatod az útvonalat. Az agent onnantól az új mappában
   dolgozik (az eszközök, a fájlpanel és a rendszerprompt is átáll), és a választás a configba mentődik (`last_root`),
@@ -46,7 +66,7 @@ A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív a
 - **Interaktív REPL** (`›` prompt) vagy **egyéni feladat** (`python -m minicode "Írj egy snake játékot"`).
 - **Eszközök:** `list_files`, `read_file`, `write_file`, `edit_file`, `search_files`, `run_command`.
 - **Streamelt válasz**, és a tool-call-ok darabonkénti összefűzése az SSE folyamból.
-- **Failover:** ha az egyik szolgáltató 429/5xx/hálózati hibát ad, automatikusan a következőre vált, és
+- **Parancssori failover** ha az egyik szolgáltató 429/5xx/hálózati hibát ad, automatikusan a következőre vált, és
   a sikeres szolgáltatót előre teszi a listában.
 - **Engedélyezési módok:** `ask` (minden íráshoz/parancshoz kérdez), `auto`, `readonly`.
 - **Biztonság:** az eszközök a munkakönyvtárra vannak zárva (nem lehet `..`-tal kiszökni), a `.git` nem módosítható,
@@ -63,9 +83,7 @@ A `MiniCode.exe` ezt csomagolja egy fájlba (PyInstaller + pywebview, a natív a
    amelyiket legutóbb választottál. Indulás közben bármikor válthatsz: felső sáv **📁 Mappa választása…** gomb
    (natív mappaválasztó), jobb panel **📁 Mappa**, vagy a *„Másik mappa megadása útvonallal”* mező.
    Parancssorból: `MiniCode.exe --app --root D:\projektek\sajat`.
-3. A bal oldalon válassz szolgáltatót és modellt. Ha van ingyenes API-kulcsod, írd be a „API-kulcs” mezőbe,
-   és nyomj a „Mentés” gombra. Ha még nincs: válaszd a **kulcs nélkül használható** szolgáltatók egyikét
-   (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway) – ezek regisztráció nélkül is működnek.
+3. A chathez indíts helyi modellt, majd válaszd ki a bal oldalon.
 4. Írd be a feladatot a középső mezőbe (Enter: küldés). Az agent „Kérdés” módban minden írás és parancs előtt
    engedélyt kér egy kártyán (Engedélyez / Mindig ezt a fajtát / Elutasít).
 
@@ -122,9 +140,7 @@ nem kapcsolható ki megbízhatóan: ez a Windows beépített védelme az aláír
    (Edge vagy Chrome `--app` módban; ha egyik sincs, az alapböngésző).
 2. A munkakönyvtár alapból `%USERPROFILE%\MiniCode-workspace` (létrehozza, ha még nincs).
    Másikat így adhatsz meg: `MiniCode.cmd --root D:\projektek\sajat`.
-3. A bal oldalon válassz szolgáltatót és modellt. Ha van ingyenes API-kulcsod, írd be a „API-kulcs” mezőbe,
-   és nyomj a „Mentés” gombra. Ha még nincs: válaszd a **kulcs nélkül használható** szolgáltatók egyikét
-   (OVH AI Endpoints, Kilo AI Gateway, BlockRun, VLM Run Gateway) – ezek regisztráció nélkül is működnek.
+3. A chathez indíts helyi modellt, majd válaszd ki a bal oldalon.
 4. Írd be a feladatot a középső mezőbe (Enter: küldés). Az agent „Kérdés” módban minden írás és parancs előtt
    engedélyt kér egy kártyán (Engedélyez / Mindig ezt a fajtát / Elutasít).
 

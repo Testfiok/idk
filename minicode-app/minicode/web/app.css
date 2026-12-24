@@ -248,3 +248,20 @@ textarea { resize: vertical; }
   .previewing .files { height:80vh; }
 }
 .layout.expanded .files { position:fixed; inset:0; z-index:20; }
+
+.file-view[hidden], .running-view .settings, .running-view .files > :not(.preview-tabs):not(#console) { display:none; }
+.layout.running-view { grid-template-columns:minmax(320px, 2fr) minmax(390px, 3fr); }
+#console:not([hidden]) { display:flex; flex-direction:column; gap:10px; min-height:0; flex:1; overflow:auto; }
+#console .preview-bar strong { margin-right:auto; }
+#run-command, #run-status { overflow-wrap:anywhere; font-size:13px; }
+#run-command { color:var(--accent-2); max-height:110px; overflow:auto; }
+#run-warning { color:var(--warn); }
+#run-log { flex:1; min-height:145px; margin:0; border:1px solid var(--line); padding:14px; background:var(--bg); border-radius:10px; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; font:13px/1.5 var(--mono); }
+#run-input:not([hidden]) { display:flex; gap:8px; }
+#stdin { flex:1; }
+.preview-tabs .btn { padding:5px 3px; white-space:nowrap; }
+@media(max-width:1100px) { .running-view .files { height:85vh; } }
+@media(max-width:740px) { .layout.running-view { grid-template-columns:minmax(0,1fr); } }
+
+#native-stage { flex:1; min-height:160px; }
+#console:has(#native-stage:not([hidden])) > :is(#run-command,#scan-note,#run-warning,#targets,#run-log,#run-input,.preview-bar:first-child) { display:none; }

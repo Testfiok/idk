@@ -34,13 +34,13 @@
     <aside class="panel settings" aria-label="Beállítások">
       <h2>Szolgáltató</h2>
       <label class="field">
-        <span>Ingyenes API <small class="muted" id="provider-count"></small></span>
+        <span>Helyi AI <small class="muted" id="provider-count"></small></span>
         <select id="provider"></select>
       </label>
       <label class="field">
         <span>Modell <small class="muted" id="model-count"></small></span>
-        <input id="model" list="model-list" autocomplete="off" spellcheck="false">
-        <datalist id="model-list"></datalist>
+        <select id="model"></select>
+
       </label>
       <div id="provider-info" class="provider-info"></div>
       <div id="key-state" class="key-state"></div>
@@ -52,7 +52,8 @@
         <button id="use-provider" type="button" class="btn ghost small">Kiválasztás</button>
         <button id="clear-key" type="button" class="btn ghost small">Kulcs törlése</button>
       </div>
-      <p class="hint">A kulcs a saját gépeden, a <code>~/.minicode/config.json</code> fájlban tárolódik (jogosultság: csak te). A felület soha nem kapja vissza.</p>
+      <button id="refresh-local" class="btn small">Helyi modellek keresése</button>
+      <p class="hint">Ollama, LM Studio, llama.cpp vagy Jan helyben futó modelljei. Nincs MiniCode-kvóta. Csak saját, helyi modellt válassz.</p>
 
       <details class="more">
         <summary>Saját utasítások az agentnek</summary>
@@ -62,14 +63,6 @@
       <details class="more">
         <summary>Eszközök, amiket az agent használhat</summary>
         <ul id="tools-list" class="tools-list"></ul>
-      </details>
-      <details class="more">
-        <summary>Mely szolgáltatók működnek kulcs nélkül?</summary>
-        <div id="keyless-list" class="muted small"></div>
-      </details>
-      <details class="more">
-        <summary>Miért nincs itt mind a 89 szolgáltató?</summary>
-        <div id="non-usable" class="muted small"></div>
       </details>
     </aside>
 
@@ -84,8 +77,30 @@
     <aside class="panel files" aria-label="Munkakönyvtár">
       <div class="preview-tabs">
         <button id="browse" class="btn small" aria-pressed="true">Fájlok</button>
+        <button id="run-tab" class="btn small" aria-pressed="false">Futtatás</button>
         <button id="preview" class="btn small" aria-pressed="false">▷ Előnézet</button>
       </div>
+      <section id="console" hidden>
+        <div class="preview-bar"><strong>Projektindító</strong>
+          <button id="rescan" class="btn small">Újrakeresés</button>
+        </div>
+        <small id="scan-note" class="muted" role="status"></small>
+        <select id="targets" aria-label="Indítófájl"></select>
+        <code id="run-command"></code>
+        <small id="run-warning" hidden>Csak megbízható projektet indíts. A program a saját jogosultságaiddal fut, fájlokat módosíthat. A grafikus ablak külön nyílik meg.</small>
+        <div class="preview-bar">
+          <button class="btn primary" id="run-start" disabled>▷ Indítás</button>
+          <button class="btn small" id="dock" disabled>Ablak beágyazása</button>
+          <button class="btn" id="run-stop" disabled>Leállítás</button>
+        </div>
+        <strong id="run-status" role="status">Nincs futó program</strong>
+        <div id="native-stage" hidden></div>
+        <pre id="run-log" tabindex="0" aria-label="Programkimenet"></pre>
+        <form id="run-input" hidden>
+          <input type="text" id="stdin" placeholder="Bemenet a programnak" maxlength="2000" autocomplete="off">
+          <button class="btn small">Beküldés</button>
+        </form>
+      </section>
       <section id="stage" hidden>
         <div class="preview-bar">
           <strong id="entry"></strong>

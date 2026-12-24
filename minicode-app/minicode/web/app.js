@@ -9,10 +9,10 @@
     warning: $("#token-warning"), version: $("#version"), rootPath: $("#root-path"),
     pickFolder: $("#pick-folder"), filesPick: $("#files-pick"), rootInput: $("#root-input"), rootApply: $("#root-apply"),
     modeSeg: $("#mode-seg"), newChat: $("#new-chat"),
-    provider: $("#provider"), providerCount: $("#provider-count"), model: $("#model"), modelList: $("#model-list"),
+    provider: $("#provider"), providerCount: $("#provider-count"), model: $("#model"),
     modelCount: $("#model-count"), providerInfo: $("#provider-info"), keyState: $("#key-state"),
     apiKey: $("#api-key"), saveKey: $("#save-key"), clearKey: $("#clear-key"), useProvider: $("#use-provider"),
-    toolsList: $("#tools-list"), keylessList: $("#keyless-list"), nonUsableList: $("#non-usable"),
+    toolsList: $("#tools-list"),
     chatLog: $("#chat-log"), chatForm: $("#chat-form"), chatInput: $("#chat-input"), sendBtn: $("#send-btn"),
     filesPath: $("#files-path"), filesList: $("#files-list"), filesRefresh: $("#files-refresh"),
     fileView: $("#file-view"), fileViewName: $("#file-view-name"), fileViewContent: $("#file-view-content"), fileViewClose: $("#file-view-close"),
@@ -91,17 +91,11 @@
   const providerById = (id) => (state.snap && state.snap.providers || []).find((p) => p.id === id) || null;
 
   function buildProviderSelect() {
-    const groups = [["permanent", "Állandóan ingyenes"], ["renewable", "Megújuló kreditek"], ["trial", "Egyszeri próba (trial)"]];
-    const byTier = new Map(groups.map(([k]) => [k, []]));
-    for (const p of state.snap.providers) (byTier.get(p.tier) || byTier.get("trial")).push(p);
-    el.provider.innerHTML = groups.map(([tier, label]) => {
-      const items = byTier.get(tier) || [];
-      if (!items.length) return "";
-      return `<optgroup label="${esc(label)} (${items.length})">` +
-        items.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}${p.keyless ? " · kulcs nélkül" : ""}</option>`).join("") +
-        "</optgroup>";
-    }).join("");
-    el.providerCount.textContent = `(${state.snap.providers.length})`;
+    el.provider.replaceChildren();
+    for (const p of state.snap.providers) el.provider.add(new Option(p.label, p.id));
+    if (!el.provider.length) el.provider.add(new Option("Nincs aktív helyi szerver", ""));
+    el.providerCount.textContent = "(" + state.snap.providers.length + ")";
+    el.provider.disabled = el.model.disabled = el.useProvider.disabled = !state.snap.providers.length;
   }
 
   function updateKeyState() {
@@ -144,13 +138,14 @@
   function syncProviderUI(resetModel) {
     const p = providerById(el.provider.value);
     if (!p) return;
-    el.modelList.innerHTML = p.models.map((m) => `<option value="${esc(m)}"></option>`).join("");
-    if (resetModel) el.model.value = p.default_model || "";
-    el.model.placeholder = p.default_model || "model-id";
-    el.modelCount.textContent = p.models.length ? `(${p.models.length} modell)` : "(nincs listázott modell)";
+    const names = [...new Set([p.default_model, ...p.models].filter(Boolean))];
+    el.model.replaceChildren(...names.map(name => new Option(name, name)));
+    el.modelCount.textContent = "(" + names.length + " modell)";
+    el.apiKey.parentElement.style.display = p.keyless ? "none" : "";
+    el.clearKey.hidden = p.keyless;
     const url = safeUrl(p.key_url);
     const bits = [];
-    bits.push(`<span class="tier">${esc(p.tier === "permanent" ? "állandóan ingyenes" : p.tier === "renewable" ? "megújuló kreditek" : "egyszeri próba")}</span>`);
+    bits.push('<span class="tier">Helyi kiszolgáló</span>');
     if (p.note) bits.push(`<p>${esc(p.note)}</p>`);
     if (url) bits.push(`<p><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a></p>`);
     const other = renderOtherModels(p.other_models);
@@ -160,6 +155,7 @@
   }
 
   function renderMode() {
+    chooseProject();
     el.modeSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.mode));
   }
 
@@ -172,7 +168,7 @@
     el.rootPath.title = snap.root;
     el.version.textContent = "v" + snap.version;
     renderMode();
-    if (!el.provider.options.length) {
+    if (!el.provider.options.length || !snap.providers.length) {
       buildProviderSelect();
       const sel = snap.selected || {};
       const prov = providerById(sel.provider);
@@ -180,11 +176,21 @@
         el.provider.value = prov.id;
         el.model.value = sel.model || prov.default_model || "";
       }
-      syncProviderUI(false);
+      if (prov) syncProviderUI(false);
+      else {
+        el.model.replaceChildren();
+        el.providerInfo.textContent = "Indíts egy helyi modellt, majd keress újra. A projektindító AI nélkül is használható.";
+        el.keyState.textContent = "";
+        el.apiKey.parentElement.style.display = "none";
+        el.clearKey.hidden = true;
+      }
+      updateBusyUI();
     }
     if (rootChanged) {
       closePreview();
       selected = "";
+      showRunner(false);
+      pollRun();
       // új munkakönyvtár: a fájlpanel és a fájlnézet az új mappára áll át
       state.dir = ".";
       el.fileView.hidden = true;
@@ -266,19 +272,13 @@
     el.toolsList.innerHTML = state.snap.tools.map((t) =>
       `<li><code>${esc(t.name)}</code> ${t.mutating ? '<span class="muted">(engedélyköteles)</span>' : '<span class="muted">(szabad)</span>'} – ${esc(String(t.description).split(".")[0])}</li>`
     ).join("");
-    const keyless = state.snap.providers.filter((p) => p.keyless);
-    el.keylessList.innerHTML = keyless.map((p) =>
-      `<div style="margin-bottom:4px"><strong>${esc(p.label)}</strong> – <a href="${esc(safeUrl(p.key_url))}" target="_blank" rel="noopener">${esc(String(p.key_url || "").replace(/^https?:\/\//, ""))}</a></div>`
-    ).join("") || "Nincs ilyen.";
-    const non = state.snap.non_usable || [];
-    el.nonUsableList.innerHTML = non.map((p) => `<div style="margin-bottom:4px"><strong>${esc(p.label)}</strong> – nem OpenAI-kompatibilis API (vagy hiányzó base URL), ezért az app nem tudja közvetlenül hívni.</div>`).join("") || "Minden szolgáltató használható.";
   }
 
   /* ---------- beszélgetés ---------- */
   function scrollBottom() { el.chatLog.scrollTop = el.chatLog.scrollHeight; }
 
   function updateBusyUI() {
-    el.sendBtn.disabled = state.busy;
+    el.sendBtn.disabled = state.busy || !state.snap?.providers.length;
     el.sendBtn.textContent = state.busy ? "Dolgozik…" : "Küldés";
     const picking = state.busy || state.picking;
     el.pickFolder.disabled = picking;
@@ -294,7 +294,7 @@
       <p>Az agent a jobb oldalon látható munkakönyvtárban dolgozik, valódi fájlokkal. Kérhetsz tőle kódot, szerkesztést, keresést, parancsfuttatást.</p>
       <ul>
         <li><strong>Munkakönyvtár:</strong> a felső sávban a <em>📁 Mappa választása…</em> gombbal (vagy a jobb oldali panelen, illetve útvonal beírásával) bármikor másik mappára válthatsz – az agent onnantól ott dolgozik, és a következő indításkor is azt nyitja meg.</li>
-        <li>Válassz szolgáltatót és modellt bal oldalon (82 ingyenes API, 415 chat-modell), vagy kezdd a kulcs nélkül használhatóval. A szolgáltató adatlapján a nem chat jellegű modelljei is látszanak (kép, videó, hang, átírás, embedding – külön végponton).</li>
+        <li>A Fájlok panelen nyisd meg a projekt mappáját, majd a Futtatás fülön ellenőrizd a javasolt indítást. A chathez válassz egy helyi modellt.</li>
         <li><strong>Kérdés</strong> módban minden írás és parancs előtt engedélyt kér – ez az alapértelmezett.</li>
         <li>Példa: „Nézd meg a fájlokat, és írj egy README-t a projekthez.”</li>
       </ul>`;
@@ -400,6 +400,7 @@
   async function send(ev) {
     if (ev) ev.preventDefault();
     if (state.busy) return;
+    if (!state.snap.providers.length) { toast("A chathez indíts helyi AI-modellt."); return; }
     const text = el.chatInput.value.trim();
     if (!text) return;
     state.busy = true;
@@ -470,6 +471,7 @@
       if (!r.ok) { toast(r.error || "Nem sikerült", true); return; }
       el.chatLog.innerHTML = "";
       addWelcome();
+      pollRun();
     } catch (e) { toast(e.message, true); }
   }
 
@@ -488,11 +490,130 @@
     el.filesPath.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => loadDir(b.dataset.path)));
   }
 
+  const targets = $("#targets"), startButton = $("#run-start");
+  let projects = [], scanId = 0, running = false, pollTimer, runVisible = false;
+
+  function chooseProject() {
+    const item = projects[Number(targets.value)];
+    startButton.disabled = !item || (item.argv.length && (running || state.mode === "readonly"));
+    $("#run-command").textContent = item ? (item.argv.length
+      ? item.cwd + " › " + item.argv.map(a => JSON.stringify(a)).join(" ")
+      : "HTML • élő előnézet") : "";
+    $("#run-warning").hidden = !item?.argv.length;
+    if (item?.argv.length && state.mode === "readonly") {
+      $("#run-command").textContent += " • Csak olvasás módban tiltva.";
+    }
+  }
+
+  async function scanProjects(preferred = "") {
+    const id = ++scanId;
+    const dir = state.dir;
+    projects = [];
+    targets.replaceChildren();
+    chooseProject();
+    $("#scan-note").textContent = "Indítófájl keresése…";
+    try {
+      const result = await api("/api/projects?path=" + encodeURIComponent(dir));
+      if (id !== scanId || dir !== state.dir) return;
+      projects = result.items;
+      projects.forEach((p, i) => targets.add(new Option((i ? "" : "★ ") + p.path + " · " + p.label, i)));
+      const pick = projects.findIndex(p => p.path === preferred);
+      if (pick >= 0) targets.selectedIndex = pick;
+      $("#scan-note").textContent = [projects.length
+        ? "★ Javasolt indítás • " + projects.length + " találat"
+        : "Nincs indítófájl. Nyiss projektmappát vagy adj meg minicode.run.json fájlt.",
+        ...result.warnings].join(" ");
+      chooseProject();
+    } catch (e) { if (id === scanId) $("#scan-note").textContent = e.message; }
+  }
+
+  function showRunner(show) {
+    if (!show && !$("#native-stage").hidden) runAction({action:"detach"}).then(displayRun).catch(e => toast(e.message,true));
+    runVisible = show;
+    layout.classList.toggle("running-view", show);
+    $("#console").hidden = !show;
+    $("#run-tab").setAttribute("aria-pressed", String(show));
+    if (show) {
+      closePreview();
+      $("#browse").setAttribute("aria-pressed", "false");
+      pollRun();
+    }
+  }
+
+  function displayRun(info) {
+    running = info.running;
+    $("#run-tab").textContent = running ? "● Futás" : "Futtatás";
+    $("#dock").disabled = !running;
+    $("#dock").textContent = info.docked ? "Külön ablak" : "Ablak beágyazása";
+    $("#native-stage").hidden = !info.docked;
+    $("#run-stop").disabled = !running;
+    $("#run-input").hidden = !running;
+    $("#run-status").textContent = info.entry ? info.entry + (running ? " • Fut" : " • Kilépési kód: " + info.code) : "Nincs futó program";
+    const log = $("#run-log");
+    if (log.textContent !== info.output) {
+      const follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+      log.textContent = info.output;
+      if (follow) log.scrollTop = log.scrollHeight;
+    }
+    chooseProject();
+  }
+
+  async function pollRun() {
+    clearTimeout(pollTimer);
+    try { displayRun(await api("/api/run")); }
+    catch (e) { $("#run-status").textContent = e.message; }
+    clearTimeout(pollTimer);
+    if (running) pollTimer = setTimeout(pollRun, 650);
+  }
+
+  const runAction = data => api("/api/run", {method:"POST", body:JSON.stringify(data)});
+  $("#run-tab").onclick = () => { showRunner(true); scanProjects(); };
+  $("#rescan").onclick = () => scanProjects();
+  targets.onchange = chooseProject;
+  startButton.onclick = async () => {
+    const item = projects[Number(targets.value)];
+    if (!item) return;
+    if (!item.argv.length) { showPreview(item.path); return; }
+    startButton.disabled = true;
+    try {
+      displayRun(await runAction({action:"start", item, root:state.root, dir:state.dir}));
+      showRunner(true);
+    } catch (e) { $("#run-status").textContent = e.message; chooseProject(); }
+  };
+  const nativeStage = $("#native-stage");
+  function bounds() {
+    const r = nativeStage.getBoundingClientRect();
+    return [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight];
+  }
+  $("#dock").onclick = async () => {
+    const attach = nativeStage.hidden;
+    nativeStage.hidden = false;
+    try {
+      displayRun(await runAction({action:attach ? "dock" : "detach", bounds:bounds()}));
+    } catch (e) { nativeStage.hidden = true; toast(e.message, true); }
+  };
+  function fitWindow() {
+    if (!nativeStage.hidden && runVisible) runAction({action:"resize", bounds:bounds()}).catch(() => {});
+  }
+  new ResizeObserver(fitWindow).observe(nativeStage);
+  window.addEventListener("scroll", fitWindow, true);
+  window.addEventListener("resize", fitWindow);
+  $("#run-stop").onclick = async () => {
+    try { displayRun(await runAction({action:"stop"})); }
+    catch (e) { toast(e.message, true); }
+  };
+  $("#run-input").onsubmit = async ev => {
+    ev.preventDefault();
+    try { await runAction({action:"input", line:$("#stdin").value}); $("#stdin").value = ""; }
+    catch (e) { toast(e.message, true); }
+  };
+
   async function loadDir(path) {
     try {
       const data = await api("/api/files?path=" + encodeURIComponent(path || "."));
       if (data.error) { el.filesList.innerHTML = `<div class="empty">${esc(data.error)}</div>`; return; }
       state.dir = data.path || ".";
+      if (runVisible) scanProjects();
       renderCrumbs(state.dir);
       const items = [];
       if (state.dir !== ".") {
@@ -505,14 +626,19 @@
       }
       el.filesList.innerHTML = items.length ? items.join("") : '<div class="empty">Ez a mappa üres.</div>';
       el.filesList.querySelectorAll("[data-file]").forEach((file) => {
-        if (!/\.html?$/i.test(file.dataset.file)) return;
+        const path = file.dataset.file;
+        const html = /\.html?$/i.test(path);
+        if (!html && !/\.(py|csproj|fsproj|vbproj|js|mjs|cjs|ts|java|jar|go|cs|php|rb|lua|dart|fsx|jl|r|pl|swift)$|(?:^|\/)(package\.json|cargo\.toml|pyproject\.toml|minicode\.run\.json)$/i.test(path)) return;
         const row = document.createElement("div");
         row.className = "game-row";
         const play = document.createElement("button");
         play.className = "btn small play";
-        play.textContent = "▷ Indítás";
+        play.textContent = html ? "▷ Indítás" : "▷ Futtatás";
         play.title = file.dataset.file;
-        play.onclick = () => showPreview(file.dataset.file);
+        play.onclick = () => {
+          if (html) showPreview(path);
+          else { showRunner(true); scanProjects(path); }
+        };
         file.replaceWith(row);
         row.append(file, play);
       });
@@ -537,6 +663,7 @@
   }
 
   async function showPreview(path) {
+    showRunner(false);
     const id = ++generation;
     clearTimeout(timer);
     selected = path;
@@ -568,7 +695,7 @@
     await check(true);
     if (id === generation && matchMedia("(max-width:740px)").matches) stage.scrollIntoView();
   }
-  $("#browse").onclick = closePreview;
+  $("#browse").onclick = () => { showRunner(false); closePreview(); };
   $("#preview").onclick = () => {
     if (!stage.hidden) return;
     const files = [...el.filesList.querySelectorAll("[data-file]")].map(b => b.dataset.file)
@@ -614,6 +741,16 @@
   }
 
   function bind() {
+    $("#refresh-local").onclick = async () => {
+      try {
+        $("#refresh-local").disabled = true;
+        const snap = await api("/api/local", {method:"POST", body:"{}"});
+        el.provider.replaceChildren();
+        applySnapshot(snap);
+        toast("Helyi kiszolgálók: " + snap.providers.length);
+      } catch (e) { toast(e.message, true); }
+      finally { $("#refresh-local").disabled = false; }
+    };
     document.getElementById("save-instructions").addEventListener("click", saveInstructions);
     el.provider.addEventListener("change", () => { syncProviderUI(true); });
     el.model.addEventListener("change", () => { selectCurrent().catch(() => {}); });
@@ -658,6 +795,7 @@
       applySnapshot(snap);
       renderToolsAndCatalog();
       addWelcome();
+      pollRun();
       loadDir(".");
     } catch (e) {
       el.chatLog.innerHTML = `<div class="ev ev-error">Nem tudom betölteni az állapotot: ${esc(e.message)}</div>`;

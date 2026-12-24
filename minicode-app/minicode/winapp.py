@@ -217,3 +217,10 @@ def pick_folder(initial_dir: str = "") -> tuple[bool, str | None]:
         if ok:
             return True, path
     return _tk_pick_folder(initial_dir)
+
+
+def native_handle() -> int:
+    form = getattr(_window, "native", None)
+    if form is None or not form.IsHandleCreated:
+        return 0
+    return form.Handle.ToInt64()
